@@ -25,7 +25,7 @@ const prizeListContainerRef = ref()
 const temporaryPrizeRef = ref()
 const temporaryDraft = ref(JSON.parse(JSON.stringify(temporaryPrize.value)))
 const temporaryError = ref('')
-const { selectedPrize, selectPrize, submitData } = usePrizeBatchEditor()
+const { selectedPrize, selectPrize, submitData, cancelEdit } = usePrizeBatchEditor()
 // 获取prizeListRef高度
 function getPrizeListHeight() {
   let height = 200
@@ -181,6 +181,7 @@ onMounted(() => {
     <EditSeparateDialog
       :total-number="selectedPrize?.count" :separated-number="selectedPrize?.separateCount.countList"
       @submit-data="submitData"
+      @cancel="cancelEdit"
     />
     <div ref="prizeListContainerRef">
       <div v-if="temporaryPrize.isShow" class="h-20 w-72" :class="temporaryPrize.isShow ? 'current-prize' : ''">

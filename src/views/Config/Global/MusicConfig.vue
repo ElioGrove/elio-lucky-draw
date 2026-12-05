@@ -14,21 +14,28 @@ import { isBundledMusic } from '@/utils/music'
 const { t } = useI18n()
 const { storageError, busy, run } = useStorageFeedback()
 const confirmDialog = ref<InstanceType<typeof ConfirmDialog>>()
-const audioUploadToast = ref(0) // 0是不显示，1是成功，2是失败,3是不是音频
+const audioUploadToast = ref(0) // 0是不显示，1是成功，2是失败,3是不是音频,4是超限
 const maxAudioFileSize = 50 * 1024 * 1024
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 const globalConfig = useStore().globalConfig
+
+const { getMusicList: localMusicList, getCurrentMusic: currentMusic, getMusicVolume: musicVolume, getMusicMuted: musicMuted } = storeToRefs(globalConfig)
+const muted = computed(() => musicMuted.value || musicVolume.value === 0)
+const limitType = ref('audio/*')
 
 function formatTrackName(name: string): string {
   return name.replace(/^\d+\+/, '')
 }
 
-const { getMusicList: localMusicList, getMusicVolume: musicVolume, getMusicMuted: musicMuted } = storeToRefs(globalConfig)
-const muted = computed(() => musicMuted.value || musicVolume.value === 0)
+function isTrackPlaying(item: IMusic): boolean {
+  return currentMusic.value.item?.id === item.id && !currentMusic.value.paused
+}
+
 function changeVolume(event: Event) {
   globalConfig.setMusicVolume(Number((event.target as HTMLInputElement).value))
   globalConfig.setMusicMuted(false)
 }
+
 function toggleMute() {
   if (muted.value) {
     if (musicVolume.value === 0)
@@ -39,9 +46,24 @@ function toggleMute() {
     globalConfig.setMusicMuted(true)
   }
 }
-const limitType = ref('audio/*')
-async function play(item: IMusic) {
-  globalConfig.setCurrentMusic(item, false)
+
+function togglePlay(item: IMusic) {
+  if (isTrackPlaying(item)) {
+    globalConfig.setCurrentMusic(item, true)
+  }
+  else {
+    globalConfig.setCurrentMusic(item, false)
+  }
+}
+
+function confirmDeleteMusic(item: IMusic) {
+  confirmDialog.value?.open(
+    t('dialog.deleteSingleMusic', { name: formatTrackName(item.name) }),
+    async () => {
+      await deleteMusic(item)
+    },
+    { title: t('button.delete'), confirmText: t('button.delete'), variant: 'error' },
+  )
 }
 
 async function deleteMusic(item: IMusic) {
@@ -56,6 +78,7 @@ async function deleteMusic(item: IMusic) {
   }
   catch { /* Keep the list entry so deletion can be retried. */ }
 }
+
 async function resetMusic() {
   await run(async () => {
     await audioDbStore.clear()
@@ -63,6 +86,7 @@ async function resetMusic() {
     globalConfig.setCurrentMusic(localMusicList.value[0], true)
   })
 }
+
 async function deleteAll() {
   await run(async () => {
     await audioDbStore.clear()
@@ -70,6 +94,7 @@ async function deleteAll() {
     globalConfig.setCurrentMusic(localMusicList.value[0], true)
   })
 }
+
 async function getMusicDbStore() {
   const keys = await audioDbStore.keys()
   const existingStorageKeys = new Set(
@@ -86,6 +111,7 @@ async function getMusicDbStore() {
     })
   }
 }
+
 async function handleFileChange(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
@@ -128,7 +154,7 @@ watch(audioUploadToast, (value) => {
     clearTimeout(toastTimer)
     toastTimer = setTimeout(() => {
       audioUploadToast.value = 0
-    }, 2000)
+    }, 2500)
   }
 })
 onUnmounted(() => clearTimeout(toastTimer))
@@ -136,31 +162,45 @@ onUnmounted(() => clearTimeout(toastTimer))
 
 <template>
   <div class="config-page">
-    <div class="toast toast-top toast-end">
-      <div v-if="audioUploadToast === 2" class="alert alert-error">
+    <div class="toast toast-top toast-end z-40">
+      <div v-if="audioUploadToast === 2" class="alert alert-error text-sm">
         <span>{{ t('error.uploadFail') }}</span>
       </div>
-      <div v-if="audioUploadToast === 1" class="alert alert-success">
+      <div v-if="audioUploadToast === 1" class="alert alert-success text-sm">
         <span>{{ t('error.uploadSuccess') }}</span>
       </div>
-      <div v-if="audioUploadToast === 3" class="alert alert-error">
+      <div v-if="audioUploadToast === 3" class="alert alert-error text-sm">
         <span>{{ t('error.notAudio') }}</span>
       </div>
-      <div v-if="audioUploadToast === 4" class="alert alert-error">
+      <div v-if="audioUploadToast === 4" class="alert alert-error text-sm">
         <span>{{ t('error.fileTooLarge', { size: 50 }) }}</span>
       </div>
     </div>
-    <div class="config-toolbar">
-      <label for="music-upload" class="btn btn-primary btn-sm cursor-pointer">{{ t('admin.addLocalMusic') }}</label>
-      <input id="music-upload" type="file" class="hidden" :accept="limitType" :disabled="busy" @change="handleFileChange">
-      <button class="btn btn-warning btn-outline btn-sm" :disabled="busy" @click="confirmDialog?.open(t('dialog.resetMusic'), resetMusic)">
-        {{ t('button.reset') }}
-      </button>
-      <button class="btn btn-error btn-outline btn-sm" :disabled="busy" @click="confirmDialog?.open(t('dialog.deleteMusic', { count: localMusicList.length }), deleteAll)">
-        {{ t('button.allDelete') }}
-      </button>
-      <span class="ml-auto text-sm text-base-content/60">{{ t('admin.itemCount', { count: localMusicList.length }) }}</span>
+
+    <div class="config-toolbar justify-between">
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="music-upload" class="btn btn-primary btn-sm cursor-pointer" :class="{ 'btn-disabled': busy }">
+          {{ t('admin.addLocalMusic') }}
+        </label>
+        <input id="music-upload" type="file" class="hidden" :accept="limitType" :disabled="busy" @change="handleFileChange">
+        <span class="text-sm text-base-content/60">{{ t('admin.itemCount', { count: localMusicList.length }) }}</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button" class="btn btn-warning btn-outline btn-sm" :disabled="busy"
+          @click="confirmDialog?.open(t('dialog.resetMusic'), resetMusic, { title: t('button.reset'), variant: 'warning' })"
+        >
+          {{ t('button.reset') }}
+        </button>
+        <button
+          type="button" class="btn btn-error btn-outline btn-sm" :disabled="busy || localMusicList.length === 0"
+          @click="confirmDialog?.open(t('dialog.deleteMusic', { count: localMusicList.length }), deleteAll, { title: t('button.allDelete'), confirmText: t('button.allDelete'), variant: 'error' })"
+        >
+          {{ t('button.allDelete') }}
+        </button>
+      </div>
     </div>
+
     <div class="rounded-xl border border-base-content/10 bg-base-200/40 p-4">
       <div class="flex flex-wrap items-center gap-3">
         <label for="music-volume" class="text-sm font-medium">{{ t('admin.musicVolume') }}</label>
@@ -177,20 +217,20 @@ onUnmounted(() => clearTimeout(toastTimer))
         </button>
         <input
           id="music-volume" type="range" min="0" max="100" step="1" :value="musicVolume"
-          class="range range-primary range-xs w-36 sm:w-48" :aria-valuetext="`${musicVolume}%`" @input="changeVolume"
+          class="range range-primary range-xs w-40 sm:w-52" :aria-valuetext="`${musicVolume}%`" @input="changeVolume"
         >
-        <output for="music-volume" class="min-w-10 text-sm tabular-nums">{{ musicVolume }}%</output>
+        <output for="music-volume" class="min-w-10 text-sm font-medium tabular-nums">{{ musicVolume }}%</output>
+        <span v-if="muted" class="badge badge-warning badge-sm">{{ t('admin.mutedLabel') }}</span>
       </div>
-      <p class="mb-0 mt-3 text-sm leading-relaxed text-base-content/60">
-        {{ t('admin.musicLocalHint') }}
-      </p>
-      <p class="mb-0 mt-1 text-sm leading-relaxed text-base-content/60">
-        {{ t('admin.musicResetHint') }}
+      <p class="mb-0 mt-3 text-xs leading-5 text-base-content/60">
+        {{ t('admin.mediaUi.musicHint') }} {{ t('admin.musicResetHint') }}
       </p>
     </div>
-    <p v-if="storageError" role="alert" class="alert alert-error">
+
+    <p v-if="storageError" role="alert" class="alert alert-error text-sm">
       {{ storageError }}
     </p>
+
     <section class="config-section">
       <header class="config-section-header">
         <h2 class="config-section-title">
@@ -198,23 +238,40 @@ onUnmounted(() => clearTimeout(toastTimer))
         </h2>
       </header>
       <div v-if="localMusicList.length === 0" class="config-empty">
-        {{ t('table.noneData') }}
+        <p class="m-0">
+          {{ t('table.noneData') }}
+        </p>
+        <button type="button" class="btn btn-warning btn-outline btn-sm mt-2" :disabled="busy" @click="confirmDialog?.open(t('dialog.resetMusic'), resetMusic, { title: t('button.reset'), variant: 'warning' })">
+          {{ t('button.reset') }}
+        </button>
       </div>
       <ul v-else class="m-0 p-0">
-        <li v-for="item in localMusicList" :key="item.id" class="config-list-row">
+        <li
+          v-for="item in localMusicList" :key="item.id" class="config-list-row transition-colors"
+          :class="isTrackPlaying(item) ? 'bg-primary/5' : ''"
+        >
           <div class="min-w-0">
-            <p class="m-0 truncate font-medium" :title="formatTrackName(item.name)">
-              {{ formatTrackName(item.name) }}
-            </p>
-            <p class="mb-0 mt-1 text-xs text-base-content/50">
+            <div class="flex items-center gap-2">
+              <p class="m-0 truncate text-sm font-medium" :title="formatTrackName(item.name)">
+                {{ formatTrackName(item.name) }}
+              </p>
+              <span v-if="isTrackPlaying(item)" class="badge badge-primary badge-xs shrink-0">
+                {{ t('admin.playing') }}
+              </span>
+            </div>
+            <p class="mb-0 mt-1 text-xs text-base-content/55">
               {{ item.url === 'Storage' ? t('admin.localFile') : isBundledMusic(item.url, item) ? t('admin.bundledAudio') : t('admin.remoteFile') }}
             </p>
           </div>
           <div class="flex shrink-0 gap-2 self-end sm:self-auto">
-            <button class="btn btn-primary btn-outline btn-xs" @click="play(item)">
-              {{ t('button.play') }}
+            <button
+              type="button" class="btn btn-xs"
+              :class="isTrackPlaying(item) ? 'btn-primary' : 'btn-primary btn-outline'"
+              @click="togglePlay(item)"
+            >
+              {{ isTrackPlaying(item) ? t('button.pause') : t('button.play') }}
             </button>
-            <button class="btn btn-error btn-outline btn-xs" :disabled="busy" @click="deleteMusic(item)">
+            <button type="button" class="btn btn-error btn-outline btn-xs" :disabled="busy" @click="confirmDeleteMusic(item)">
               {{ t('button.delete') }}
             </button>
           </div>

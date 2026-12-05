@@ -11,7 +11,7 @@
     }
 
     .config-page {
-        @apply flex min-w-0 flex-col gap-4;
+        @apply flex min-w-0 flex-col gap-5;
     }
 
     .config-frame {
@@ -28,27 +28,35 @@
     }
 
     .config-toolbar {
-        @apply flex flex-wrap items-center gap-2 rounded-lg border border-base-content/10 bg-base-200/60 p-2.5 sm:p-3;
+        @apply flex flex-wrap items-center gap-2.5 rounded-xl border border-base-content/10 bg-base-200/50 p-3;
     }
 
     .config-section {
-        @apply overflow-hidden rounded-lg border border-base-content/10 bg-base-100;
+        @apply overflow-hidden rounded-xl border border-base-content/10 bg-base-100;
+    }
+
+    .config-section-danger {
+        @apply overflow-hidden rounded-xl border border-error/25 bg-error/[0.02];
     }
 
     .config-section-header {
-        @apply flex flex-wrap items-center justify-between gap-2 border-b border-base-content/10 bg-base-200/40 px-3.5 py-2.5 sm:px-4;
+        @apply flex flex-wrap items-center justify-between gap-3 border-b border-base-content/10 bg-base-200/35 px-4 py-3;
     }
 
     .config-section-title {
-        @apply m-0 text-base font-semibold;
+        @apply m-0 text-base font-semibold text-base-content;
+    }
+
+    .config-section-subtitle {
+        @apply m-0 mt-0.5 text-xs leading-5 text-base-content/60;
     }
 
     .config-section-body {
-        @apply p-3.5 sm:p-4;
+        @apply p-4 sm:p-5;
     }
 
     .config-form-grid {
-        @apply grid grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-2 xl:grid-cols-3;
+        @apply grid grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2 xl:grid-cols-3;
     }
 
     .config-field {
@@ -59,12 +67,40 @@
         @apply min-h-6 px-0 py-0.5;
     }
 
+    .config-field > .label .label-text {
+        @apply text-sm font-medium text-base-content/85;
+    }
+
+    .config-hint {
+        @apply m-0 mt-1.5 text-xs leading-5 text-base-content/60;
+    }
+
+    .config-stat-grid {
+        @apply grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4;
+    }
+
+    .config-stat-card {
+        @apply rounded-xl border border-base-content/10 bg-base-200/40 px-4 py-3;
+    }
+
+    .config-stat-label {
+        @apply m-0 text-xs font-medium text-base-content/60;
+    }
+
+    .config-stat-value {
+        @apply m-0 mt-1 text-xl font-bold tabular-nums text-base-content;
+    }
+
+    .config-toggle-card {
+        @apply flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-base-content/10 bg-base-100 px-4 py-3 transition-colors hover:border-base-content/20 hover:bg-base-200/30;
+    }
+
     .config-list-row {
-        @apply flex flex-col gap-2 border-b border-base-content/10 px-3.5 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:px-4;
+        @apply flex flex-col gap-2.5 border-b border-base-content/10 px-4 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between;
     }
 
     .config-empty {
-        @apply flex min-h-32 items-center justify-center px-4 py-8 text-center text-sm text-base-content/55;
+        @apply flex min-h-36 flex-col items-center justify-center gap-2 px-4 py-8 text-center text-sm text-base-content/60;
     }
 
     .config-shell .input:not(.input-sm),

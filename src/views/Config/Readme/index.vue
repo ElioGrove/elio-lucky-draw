@@ -2,13 +2,22 @@
 import markdownit from 'markdown-it'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { publicAssetUrl } from '@/utils/mediaStore'
 
 const md = markdownit()
 const { t } = useI18n()
+const router = useRouter()
 const readmeHtml = ref('')
 const isLoading = ref(true)
 const readmeError = ref('')
+
+const quickSteps = [
+  { titleKey: 'admin.readmeUi.step1Title', descKey: 'admin.readmeUi.step1Desc', path: '/config/person/all' },
+  { titleKey: 'admin.readmeUi.step2Title', descKey: 'admin.readmeUi.step2Desc', path: '/config/prize' },
+  { titleKey: 'admin.readmeUi.step3Title', descKey: 'admin.readmeUi.step3Desc', path: '/config/global/face' },
+  { titleKey: 'admin.readmeUi.step4Title', descKey: 'admin.readmeUi.step4Desc', path: '/home' },
+]
 
 async function readMd() {
   try {
@@ -35,6 +44,29 @@ onMounted(() => {
 <template>
   <div class="config-page">
     <section class="config-section">
+      <header class="config-section-header">
+        <h2 class="config-section-title">
+          {{ t('admin.readmeUi.quickStartTitle') }}
+        </h2>
+      </header>
+      <div class="config-section-body grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <button
+          v-for="step in quickSteps" :key="step.path" type="button"
+          class="flex flex-col items-start rounded-xl border border-base-content/10 bg-base-200/35 p-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+          @click="router.push(step.path)"
+        >
+          <strong class="text-sm font-semibold text-base-content">{{ t(step.titleKey) }}</strong>
+          <span class="mt-1.5 text-xs leading-5 text-base-content/70">{{ t(step.descKey) }}</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="config-section">
+      <header class="config-section-header">
+        <h2 class="config-section-title">
+          {{ t('admin.readmeUi.detailTitle') }}
+        </h2>
+      </header>
       <div v-if="isLoading" class="config-section-body space-y-4" aria-busy="true">
         <div class="skeleton h-8 w-2/5" />
         <div class="skeleton h-4 w-full" />

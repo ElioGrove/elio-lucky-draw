@@ -7,7 +7,7 @@ const { t } = useI18n()
 
 <template>
   <div class="config-page">
-    <div class="grid min-w-0 grid-cols-1 gap-4">
+    <div class="grid min-w-0 grid-cols-1 gap-5">
       <section class="config-section">
         <header class="config-section-header">
           <h2 class="config-section-title">
@@ -15,7 +15,7 @@ const { t } = useI18n()
           </h2>
         </header>
         <div class="config-section-body space-y-4">
-          <p class="m-0 text-sm leading-7 text-base-content/75">
+          <p class="m-0 max-w-2xl text-sm leading-7 text-base-content/75">
             {{ t('support.githubDescription') }}
           </p>
           <a
@@ -35,13 +35,13 @@ const { t } = useI18n()
           </h2>
         </header>
         <div class="config-section-body space-y-4">
-          <p class="m-0 text-sm leading-7 text-base-content/75">
+          <p class="m-0 max-w-2xl text-sm leading-7 text-base-content/75">
             {{ t('support.donationDescription') }}
           </p>
           <img
             :src="donationQr" :alt="t('support.qrAlt')"
             width="828" height="1124"
-            class="block h-auto w-full max-w-[280px] rounded-lg"
+            class="block h-auto w-full max-w-[280px] rounded-xl border border-base-content/10 shadow-sm"
           >
           <p class="m-0 text-xs leading-6 text-base-content/60">
             {{ t('support.scanHint') }}

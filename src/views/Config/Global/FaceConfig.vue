@@ -2,7 +2,7 @@
 import daisyuiThemes from 'daisyui/src/theming/themes'
 
 import { storeToRefs } from 'pinia'
-import { ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { ColorPicker } from 'vue3-colorpicker'
 import { useI18n } from 'vue-i18n'
 import ConfirmDialog from '@/components/ConfirmDialog/index.vue'
@@ -13,7 +13,7 @@ import { createDefaultGlobalConfig } from '@/store/globalConfig'
 import { createDefaultPrizeConfig } from '@/store/prizeConfig'
 import { themeChange } from '@/utils'
 import { createBestEffortBackup, downloadBlob, restoreBackup, validateBackup } from '@/utils/backup'
-import { isHex, isRgbOrRgba } from '@/utils/color'
+import { isHex, isRgbOrRgba, rgba } from '@/utils/color'
 import { isIntegerInRange, numericLimits } from '@/utils/validation'
 import PatternSetting from './components/PatternSetting.vue'
 import 'vue3-colorpicker/style.css'
@@ -22,13 +22,32 @@ const { t } = useI18n()
 const globalConfig = useStore().globalConfig
 const personConfig = useStore().personConfig
 const prizeConfig = useStore().prizeConfig
-const { getTopTitle: topTitle, getTheme: localTheme, getPatterColor: patternColor, getPatternList: patternList, getCardColor: cardColor, getLuckyColor: luckyCardColor, getTextColor: textColor, getCardSize: cardSize, getTextSize: textSize, getRowCount: rowCount, getIsShowPrizeList: isShowPrizeList, getIsShowAvatar: isShowAvatar, getLanguage: userLanguage, getBackground: backgroundImage, getImageList: imageList,
+const {
+  getTopTitle: topTitle,
+  getTheme: localTheme,
+  getPatterColor: patternColor,
+  getPatternList: patternList,
+  getCardColor: cardColor,
+  getLuckyColor: luckyCardColor,
+  getTextColor: textColor,
+  getCardSize: cardSize,
+  getTextSize: textSize,
+  getRowCount: rowCount,
+  getIsShowPrizeList: isShowPrizeList,
+  getIsShowAvatar: isShowAvatar,
+  getLanguage: userLanguage,
+  getBackground: backgroundImage,
+  getImageList: imageList,
 } = storeToRefs(globalConfig)
-const resetDataDialogRef = ref()
+
+const resetDataDialogRef = ref<InstanceType<typeof ConfirmDialog>>()
 interface ThemeDaType {
   [key: string]: any
 }
-const isRowCountChange = ref(0) // 0未改变，1改变,2加载中
+const isRowCountChange = ref(0) // 0未改变，1待应用，2应用中
+const layoutApplied = ref(false)
+let layoutToastTimer: ReturnType<typeof setTimeout> | undefined
+
 const themeValue = ref(localTheme.value.name)
 const topTitleValue = ref(structuredClone(topTitle.value))
 const cardColorValue = ref(structuredClone(cardColor.value))
@@ -53,6 +72,18 @@ const formErr = ref({
   cardHeight: '',
   textSize: '',
 })
+
+const totalWallCards = computed(() => {
+  const cols = isIntegerInRange(formData.value.rowCount, ...numericLimits.rowCount) ? formData.value.rowCount : rowCount.value
+  return cols * 7
+})
+
+const previewCardTextSize = computed(() => Math.max(14, Math.min(26, Math.round((textSizeValue.value || 30) * 0.65))))
+
+function formatMediaName(name: string): string {
+  return name.replace(/^\d+\+/, '')
+}
+
 function validateNumber(field: keyof typeof formErr.value, value: unknown) {
   const [min, max] = numericLimits[field]
   formErr.value[field] = isIntegerInRange(value, min, max) ? '' : t('error.integerRange', { min, max })
@@ -63,11 +94,17 @@ function resetPersonLayout() {
   isRowCountChange.value = 2
   personConfig.updatePersonLayout(rowCount.value)
   isRowCountChange.value = 0
+  layoutApplied.value = true
+  clearTimeout(layoutToastTimer)
+  layoutToastTimer = setTimeout(() => {
+    layoutApplied.value = false
+  }, 2500)
 }
 
 function clearPattern() {
   globalConfig.setPatternList([] as number[])
 }
+
 function resetPattern() {
   globalConfig.resetPatternList()
 }
@@ -79,15 +116,16 @@ async function resetData() {
   window.location.reload()
 }
 
-// const handleChangeShowFields = (fieldItem: any) => {
-//     formData.value.showField.map((item) => {
-//         if (item.label === fieldItem.label) {
-//             item.value = !item.value
-//         }
-//     })
-// }
+function confirmResetAll() {
+  resetDataDialogRef.value?.open(
+    t('dialog.dialogResetAllData'),
+    resetData,
+    { title: t('button.resetAllData'), confirmText: t('button.resetAllData'), variant: 'error' },
+  )
+}
 
 watch(() => formData.value.rowCount, (value) => {
+  layoutApplied.value = false
   if (validateNumber('rowCount', value)) {
     isRowCountChange.value = 1
     globalConfig.setRowCount(value)
@@ -146,6 +184,8 @@ watch(backgroundImageValue, (val) => {
 watch(languageValue, (val) => {
   globalConfig.setLanguage(val)
 })
+
+onUnmounted(() => clearTimeout(layoutToastTimer))
 </script>
 
 <template>
@@ -154,31 +194,17 @@ watch(languageValue, (val) => {
 
     <section class="config-section">
       <header class="config-section-header">
-        <h2 class="config-section-title">
-          {{ t('admin.section.basicSettings') }}
-        </h2>
-        <button class="btn btn-error btn-outline btn-sm" @click="resetDataDialogRef.open(t('dialog.dialogResetAllData'), resetData)">
-          {{ t('button.resetAllData') }}
-        </button>
+        <div>
+          <h2 class="config-section-title">
+            {{ t('admin.section.basicSettings') }}
+          </h2>
+        </div>
       </header>
       <div class="config-section-body config-form-grid">
-        <label class="config-field">
+        <label class="config-field md:col-span-2">
           <span class="label"><span class="label-text">{{ t('table.title') }}</span></span>
           <input v-model="topTitleValue" type="text" :placeholder="t('placeHolder.enterTitle')" class="input input-bordered w-full">
-        </label>
-
-        <label class="config-field">
-          <span class="label"><span class="label-text">{{ t('table.columnNumber') }}</span></span>
-          <div class="flex items-center gap-2">
-            <input v-model="formData.rowCount" type="number" min="1" max="100" step="1" :aria-invalid="!!formErr.rowCount" class="input input-bordered min-w-0 flex-1">
-            <span class="tooltip" :data-tip="t('tooltip.resetLayout')">
-              <button class="btn btn-primary btn-sm whitespace-nowrap" :disabled="isRowCountChange !== 1" @click.prevent="resetPersonLayout">
-                <span>{{ t('button.setLayout') }}</span>
-                <span v-show="isRowCountChange === 2" class="loading loading-ring loading-sm" />
-              </button>
-            </span>
-          </div>
-          <span v-if="formErr.rowCount" class="mt-1 text-sm text-error">{{ formErr.rowCount }}</span>
+          <span class="config-hint">{{ t('admin.faceUi.titleHint') }}</span>
         </label>
 
         <label class="config-field">
@@ -199,70 +225,159 @@ watch(languageValue, (val) => {
           <span class="label"><span class="label-text">{{ t('table.backgroundImage') }}</span></span>
           <select v-model="backgroundImageValue" class="select select-bordered w-full">
             <option v-for="item in [{ name: t('admin.none'), url: '', id: '' }, ...imageList]" :key="item.id" :value="item">
-              {{ item.name }}
+              {{ formatMediaName(item.name) }}
             </option>
           </select>
+          <span class="config-hint">{{ t('admin.faceUi.backgroundHint') }}</span>
+        </label>
+
+        <label class="config-field md:col-span-2 xl:col-span-3">
+          <span class="label"><span class="label-text">{{ t('admin.faceUi.columnLabel') }}</span></span>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <input v-model="formData.rowCount" type="number" min="1" max="100" step="1" :aria-invalid="!!formErr.rowCount" class="input input-bordered w-36">
+            <button type="button" class="btn btn-primary btn-sm whitespace-nowrap" :disabled="isRowCountChange !== 1" @click.prevent="resetPersonLayout">
+              <span>{{ t('button.setLayout') }}</span>
+              <span v-show="isRowCountChange === 2" class="loading loading-ring loading-xs" />
+            </button>
+            <span v-if="layoutApplied" class="badge badge-success badge-sm">{{ t('admin.faceUi.layoutApplied') }}</span>
+          </div>
+          <span v-if="formErr.rowCount" role="alert" class="mt-1 text-xs text-error">{{ formErr.rowCount }}</span>
+          <span v-else class="config-hint">{{ t('admin.faceUi.columnHint', { total: totalWallCards }) }}</span>
         </label>
       </div>
     </section>
 
     <section class="config-section">
       <header class="config-section-header">
-        <h2 class="config-section-title">
-          {{ t('admin.section.visualSettings') }}
-        </h2>
-      </header>
-      <div class="config-section-body config-form-grid">
-        <label class="config-field">
-          <span class="label"><span class="label-text">{{ t('table.cardColor') }}</span></span>
-          <ColorPicker v-model="cardColorValue" v-model:pure-color="cardColorValue" />
-        </label>
-        <label class="config-field">
-          <span class="label"><span class="label-text">{{ t('table.winnerColor') }}</span></span>
-          <ColorPicker v-model="luckyCardColorValue" v-model:pure-color="luckyCardColorValue" />
-        </label>
-        <label class="config-field">
-          <span class="label"><span class="label-text">{{ t('table.textColor') }}</span></span>
-          <ColorPicker v-model="textColorValue" v-model:pure-color="textColorValue" />
-        </label>
-        <label class="config-field">
-          <span class="label"><span class="label-text">{{ t('table.cardWidth') }}</span></span>
-          <input v-model="cardSizeValue.width" type="number" min="20" max="1000" step="1" :aria-invalid="!!formErr.cardWidth" class="input input-bordered w-full">
-          <span v-if="formErr.cardWidth" role="alert" class="text-sm text-error">{{ formErr.cardWidth }}</span>
-        </label>
-        <label class="config-field">
-          <span class="label"><span class="label-text">{{ t('table.cardHeight') }}</span></span>
-          <input v-model="cardSizeValue.height" type="number" min="20" max="1000" step="1" :aria-invalid="!!formErr.cardHeight" class="input input-bordered w-full">
-          <span v-if="formErr.cardHeight" role="alert" class="text-sm text-error">{{ formErr.cardHeight }}</span>
-        </label>
-        <label class="config-field">
-          <span class="label"><span class="label-text">{{ t('table.textSize') }}</span></span>
-          <input v-model="textSizeValue" type="number" min="8" max="200" step="1" :aria-invalid="!!formErr.textSize" class="input input-bordered w-full">
-          <span v-if="formErr.textSize" role="alert" class="text-sm text-error">{{ formErr.textSize }}</span>
-        </label>
-      </div>
-    </section>
-
-    <section class="config-section">
-      <header class="config-section-header">
-        <h2 class="config-section-title">
-          {{ t('admin.section.patternSettings') }}
-        </h2>
-        <div class="flex flex-wrap gap-2">
-          <button class="btn btn-ghost btn-sm" @click.stop="clearPattern">
-            {{ t('button.clearPattern') }}
-          </button>
-          <span class="tooltip" :data-tip="t('tooltip.defaultLayout')">
-            <button class="btn btn-secondary btn-sm" @click="resetPattern">{{ t('button.DefaultPattern') }}</button>
-          </span>
+        <div>
+          <h2 class="config-section-title">
+            {{ t('admin.section.visualSettings') }}
+          </h2>
+          <p class="config-section-subtitle">
+            {{ t('admin.faceUi.previewHint') }}
+          </p>
         </div>
       </header>
-      <div class="config-section-body space-y-3">
-        <label class="config-field max-w-xs">
+      <div class="config-section-body space-y-5">
+        <div class="rounded-xl border border-base-content/10 bg-neutral p-4 text-neutral-content">
+          <p class="m-0 mb-3 text-xs font-medium opacity-75">
+            {{ t('admin.faceUi.previewTitle') }}
+          </p>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div
+              class="flex flex-col items-center justify-between rounded-lg px-3 py-4 text-center"
+              :style="{
+                backgroundColor: rgba(cardColorValue, 0.55),
+                border: `1px solid ${rgba(cardColorValue, 0.45)}`,
+                boxShadow: `0 0 12px ${rgba(cardColorValue, 0.35)}`,
+                color: textColorValue,
+              }"
+            >
+              <span class="text-xs opacity-80">E001</span>
+              <strong class="my-2 font-bold" :style="{ fontSize: `${previewCardTextSize}px` }">{{ t('admin.faceUi.previewNormal') }}</strong>
+              <span class="text-xs opacity-80">研发部 · 工程师</span>
+            </div>
+            <div
+              class="flex flex-col items-center justify-between rounded-lg px-3 py-4 text-center"
+              :style="{
+                backgroundColor: rgba(patternColorValue, 0.9),
+                border: `1px solid ${rgba(patternColorValue, 0.6)}`,
+                boxShadow: `0 0 12px ${rgba(patternColorValue, 0.45)}`,
+                color: textColorValue,
+              }"
+            >
+              <span class="text-xs opacity-80">E002</span>
+              <strong class="my-2 font-bold" :style="{ fontSize: `${previewCardTextSize}px` }">{{ t('admin.faceUi.previewPattern') }}</strong>
+              <span class="text-xs opacity-80">产品部 · 经理</span>
+            </div>
+            <div
+              class="flex flex-col items-center justify-between rounded-lg px-3 py-4 text-center"
+              :style="{
+                backgroundColor: rgba(luckyCardColorValue, 0.85),
+                border: `1px solid ${rgba(luckyCardColorValue, 0.7)}`,
+                boxShadow: `0 0 14px ${rgba(luckyCardColorValue, 0.55)}`,
+                color: textColorValue,
+              }"
+            >
+              <span class="text-xs opacity-80">E003</span>
+              <strong class="my-2 font-bold" :style="{ fontSize: `${previewCardTextSize}px` }">{{ t('admin.faceUi.previewWinner') }}</strong>
+              <span class="text-xs opacity-80">市场部 · 总监</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="config-form-grid">
+          <div class="config-field">
+            <span class="label"><span class="label-text">{{ t('table.cardColor') }}</span></span>
+            <div class="flex items-center gap-3 rounded-lg border border-base-content/15 px-3 py-2">
+              <ColorPicker v-model="cardColorValue" v-model:pure-color="cardColorValue" />
+              <code class="text-xs text-base-content/75">{{ cardColorValue }}</code>
+            </div>
+          </div>
+          <div class="config-field">
+            <span class="label"><span class="label-text">{{ t('table.winnerColor') }}</span></span>
+            <div class="flex items-center gap-3 rounded-lg border border-base-content/15 px-3 py-2">
+              <ColorPicker v-model="luckyCardColorValue" v-model:pure-color="luckyCardColorValue" />
+              <code class="text-xs text-base-content/75">{{ luckyCardColorValue }}</code>
+            </div>
+          </div>
+          <div class="config-field">
+            <span class="label"><span class="label-text">{{ t('table.textColor') }}</span></span>
+            <div class="flex items-center gap-3 rounded-lg border border-base-content/15 px-3 py-2">
+              <ColorPicker v-model="textColorValue" v-model:pure-color="textColorValue" />
+              <code class="text-xs text-base-content/75">{{ textColorValue }}</code>
+            </div>
+          </div>
+          <label class="config-field">
+            <span class="label"><span class="label-text">{{ t('table.cardWidth') }} (px)</span></span>
+            <input v-model="cardSizeValue.width" type="number" min="20" max="1000" step="1" :aria-invalid="!!formErr.cardWidth" class="input input-bordered w-full">
+            <span v-if="formErr.cardWidth" role="alert" class="mt-1 text-xs text-error">{{ formErr.cardWidth }}</span>
+            <span v-else class="config-hint">{{ t('admin.faceUi.rangeHint', { min: 20, max: 1000 }) }}</span>
+          </label>
+          <label class="config-field">
+            <span class="label"><span class="label-text">{{ t('table.cardHeight') }} (px)</span></span>
+            <input v-model="cardSizeValue.height" type="number" min="20" max="1000" step="1" :aria-invalid="!!formErr.cardHeight" class="input input-bordered w-full">
+            <span v-if="formErr.cardHeight" role="alert" class="mt-1 text-xs text-error">{{ formErr.cardHeight }}</span>
+            <span v-else class="config-hint">{{ t('admin.faceUi.rangeHint', { min: 20, max: 1000 }) }}</span>
+          </label>
+          <label class="config-field">
+            <span class="label"><span class="label-text">{{ t('table.textSize') }} (px)</span></span>
+            <input v-model="textSizeValue" type="number" min="8" max="200" step="1" :aria-invalid="!!formErr.textSize" class="input input-bordered w-full">
+            <span v-if="formErr.textSize" role="alert" class="mt-1 text-xs text-error">{{ formErr.textSize }}</span>
+            <span v-else class="config-hint">{{ t('admin.faceUi.rangeHint', { min: 8, max: 200 }) }}</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section class="config-section">
+      <header class="config-section-header">
+        <div>
+          <h2 class="config-section-title">
+            {{ t('admin.section.patternSettings') }}
+          </h2>
+          <p class="config-section-subtitle">
+            {{ t('admin.faceUi.patternHint', { count: patternList.length }) }}
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="btn btn-ghost btn-sm" @click.stop="clearPattern">
+            {{ t('button.clearPattern') }}
+          </button>
+          <button type="button" class="btn btn-secondary btn-outline btn-sm" @click="resetPattern">
+            {{ t('button.DefaultPattern') }}
+          </button>
+        </div>
+      </header>
+      <div class="config-section-body space-y-4">
+        <div class="config-field max-w-xs">
           <span class="label"><span class="label-text">{{ t('table.highlightColor') }}</span></span>
-          <ColorPicker v-model="patternColorValue" v-model:pure-color="patternColorValue" />
-        </label>
-        <div class="overflow-x-auto rounded-lg bg-base-200/50 p-3">
+          <div class="flex items-center gap-3 rounded-lg border border-base-content/15 px-3 py-2">
+            <ColorPicker v-model="patternColorValue" v-model:pure-color="patternColorValue" />
+            <code class="text-xs text-base-content/75">{{ patternColorValue }}</code>
+          </div>
+        </div>
+        <div class="overflow-x-auto rounded-xl bg-base-200/50 p-3">
           <div class="w-max min-w-full">
             <PatternSetting
               :row-count="rowCount" :card-color="cardColor" :pattern-color="patternColor"
@@ -271,23 +386,53 @@ watch(languageValue, (val) => {
             />
           </div>
         </div>
-        <label class="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-base-content/10 px-4 py-3">
-          <span class="font-medium">{{ t('table.alwaysDisplay') }}</span>
-          <input
-            type="checkbox" :checked="isShowPrizeListValue" class="checkbox checkbox-secondary"
-            @change="isShowPrizeListValue = !isShowPrizeListValue"
-          >
-        </label>
-        <label class="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-base-content/10 px-4 py-3">
-          <span class="font-medium">{{ t('table.avatarDisplay') }}</span>
-          <input
-            type="checkbox" :checked="isShowAvatarValue" class="checkbox checkbox-secondary"
-            @change="isShowAvatarValue = !isShowAvatarValue"
-          >
-        </label>
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <label class="config-toggle-card">
+            <span class="min-w-0">
+              <span class="block text-sm font-medium text-base-content">{{ t('table.alwaysDisplay') }}</span>
+              <span class="mt-0.5 block text-xs leading-5 text-base-content/60">{{ t('admin.faceUi.alwaysDisplayHint') }}</span>
+            </span>
+            <input
+              type="checkbox" :checked="isShowPrizeListValue" class="toggle toggle-primary shrink-0"
+              @change="isShowPrizeListValue = !isShowPrizeListValue"
+            >
+          </label>
+          <label class="config-toggle-card">
+            <span class="min-w-0">
+              <span class="block text-sm font-medium text-base-content">{{ t('table.avatarDisplay') }}</span>
+              <span class="mt-0.5 block text-xs leading-5 text-base-content/60">{{ t('admin.faceUi.avatarDisplayHint') }}</span>
+            </span>
+            <input
+              type="checkbox" :checked="isShowAvatarValue" class="toggle toggle-primary shrink-0"
+              @change="isShowAvatarValue = !isShowAvatarValue"
+            >
+          </label>
+        </div>
       </div>
     </section>
+
     <DataBackup />
+
+    <section class="config-section-danger">
+      <header class="config-section-header border-error/20 bg-error/5">
+        <div>
+          <h2 class="config-section-title text-error">
+            {{ t('admin.faceUi.dangerTitle') }}
+          </h2>
+          <p class="config-section-subtitle">
+            {{ t('admin.faceUi.dangerSubtitle') }}
+          </p>
+        </div>
+      </header>
+      <div class="config-section-body flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p class="m-0 max-w-2xl text-sm leading-6 text-base-content/75">
+          {{ t('admin.faceUi.dangerResetHint') }}
+        </p>
+        <button type="button" class="btn btn-error btn-outline btn-sm shrink-0 self-start sm:self-center" @click="confirmResetAll">
+          {{ t('button.resetAllData') }}
+        </button>
+      </div>
+    </section>
   </div>
 </template>
 

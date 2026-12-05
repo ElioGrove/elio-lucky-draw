@@ -39,5 +39,10 @@ export function usePrizeBatchEditor() {
     selectedPrize.value = null
   }
 
-  return { selectedPrize, selectPrize, submitData }
+  function cancelEdit() {
+    originalPrize = null
+    selectedPrize.value = null
+  }
+
+  return { selectedPrize, selectPrize, submitData, cancelEdit }
 }

@@ -1,6 +1,7 @@
 <!-- eslint-disable vue/no-parsing-error -->
 <script setup lang='ts'>
 import type { IPersonConfig } from '@/types/storeType'
+import dayjs from 'dayjs'
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -16,27 +17,116 @@ import { buildPersonExportRows } from '@/utils/personExport'
 const { t } = useI18n()
 const personConfig = useStore().personConfig
 const prizeConfig = useStore().prizeConfig
-const { getAllPersonList: allPersonList, getAlreadyPersonList: alreadyPersonList } = storeToRefs(personConfig)
+const globalConfig = useStore().globalConfig
+const { getAllPersonList: allPersonList, getAlreadyPersonList: alreadyPersonList, getNotPersonList: notPersonList } = storeToRefs(personConfig)
+
 const limitType = '.xlsx,.xls'
 const maxExcelFileSize = 10 * 1024 * 1024
 const importError = ref('')
 const importing = ref(false)
 const confirmDialog = ref<InstanceType<typeof ConfirmDialog>>()
-// const personList = ref<any[]>([])
 
-const resetDataDialog = ref()
-const delAllDataDialog = ref()
+// Search and filter state
+const searchQuery = ref('')
+const statusFilter = ref<'all' | 'notWin' | 'won'>('all')
+
+const filteredPersonList = computed(() => {
+  const keyword = searchQuery.value.trim().toLowerCase()
+  return allPersonList.value.filter((person) => {
+    if (statusFilter.value === 'won' && !person.isWin)
+      return false
+    if (statusFilter.value === 'notWin' && person.isWin)
+      return false
+    if (!keyword)
+      return true
+    return [person.uid, person.name, person.department, person.identity]
+      .some(field => String(field ?? '').toLowerCase().includes(keyword))
+  })
+})
+
+const hasActiveFilter = computed(() => Boolean(searchQuery.value.trim()) || statusFilter.value !== 'all')
+
+function clearFilters() {
+  searchQuery.value = ''
+  statusFilter.value = 'all'
+}
+
+// Single-person add modal
+const addPersonDialog = ref<HTMLDialogElement>()
+const newPersonForm = ref({
+  uid: '',
+  name: '',
+  department: '',
+  identity: '',
+})
+const newPersonError = ref('')
+
+function openAddPersonDialog() {
+  newPersonForm.value = { uid: '', name: '', department: '', identity: '' }
+  newPersonError.value = ''
+  addPersonDialog.value?.showModal()
+}
+
+function submitNewPerson() {
+  const uid = newPersonForm.value.uid.trim()
+  const name = newPersonForm.value.name.trim()
+  if (!uid || allPersonList.value.some(person => person.uid === uid)) {
+    newPersonError.value = t('admin.personForm.uidRequired')
+    return
+  }
+  if (!name) {
+    newPersonError.value = t('admin.personForm.nameRequired')
+    return
+  }
+  const now = dayjs().format('YYYY-MM-DD HH:mm:ss')
+  const nextId = allPersonList.value.reduce((max, item) => Math.max(max, item.id), -1) + 1
+  const entry: IPersonConfig = {
+    id: nextId,
+    uid,
+    name,
+    department: newPersonForm.value.department.trim(),
+    identity: newPersonForm.value.identity.trim(),
+    avatar: '',
+    isWin: false,
+    x: 1,
+    y: 1,
+    createTime: now,
+    updateTime: now,
+    prizeName: [],
+    prizeId: [],
+    prizeTime: [],
+  }
+  personConfig.addNotPersonList([entry])
+  personConfig.updatePersonLayout(globalConfig.getRowCount)
+  addPersonDialog.value?.close()
+}
+
+function loadSamplePeople() {
+  const apply = () => {
+    personConfig.setDefaultPersonList()
+    personConfig.updatePersonLayout(globalConfig.getRowCount)
+    prizeConfig.resetDrawProgress()
+  }
+  if (allPersonList.value.length > 0) {
+    confirmDialog.value?.open(
+      t('dialog.replacePeople', { count: 50 }),
+      apply,
+      { title: t('button.useDefault'), variant: 'warning' },
+    )
+  }
+  else {
+    apply()
+  }
+}
 
 async function handleFileChange(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
   importError.value = ''
 
-  if (!file) {
+  if (!file || importing.value) {
     return
   }
-  if (importing.value)
-    return
   if (file.size > maxExcelFileSize) {
     importError.value = t('error.fileTooLarge', { size: 10 })
     input.value = ''
@@ -51,11 +141,15 @@ async function handleFileChange(e: Event) {
     const replace = () => {
       personConfig.resetPerson()
       personConfig.addNotPersonList(allData)
-      personConfig.updatePersonLayout(useStore().globalConfig.getRowCount)
+      personConfig.updatePersonLayout(globalConfig.getRowCount)
       prizeConfig.resetDrawProgress()
     }
     if (allPersonList.value.length) {
-      confirmDialog.value?.open(t('dialog.replacePeople', { count: allData.length }), replace)
+      confirmDialog.value?.open(
+        t('dialog.replacePeople', { count: allData.length }),
+        replace,
+        { title: t('button.importData'), variant: 'warning' },
+      )
     }
     else {
       replace()
@@ -70,6 +164,7 @@ async function handleFileChange(e: Event) {
     input.value = ''
   }
 }
+
 async function exportData() {
   const data = buildPersonExportRows(allPersonList.value, key => t(key))
   if (data.length > 0) {
@@ -81,37 +176,47 @@ async function exportData() {
   }
 }
 
-function resetData() {
-  personConfig.resetAlreadyPerson()
-  // 同步重置奖项抽取进度（否则首页仍显示 3/3、2/2 等已抽完状态）
-  prizeConfig.resetDrawProgress()
+function confirmResetWinners() {
+  confirmDialog.value?.open(
+    t('dialog.dialogResetWinner'),
+    () => {
+      personConfig.resetAlreadyPerson()
+      prizeConfig.resetDrawProgress()
+    },
+    { title: t('button.resetData'), confirmText: t('button.resetData'), variant: 'warning' },
+  )
 }
 
-function deleteAll() {
-  personConfig.deleteAllPerson()
-  prizeConfig.resetDrawProgress()
+function confirmDeleteAll() {
+  confirmDialog.value?.open(
+    t('dialog.dialogDelAllPerson', { count: allPersonList.value.length }),
+    () => {
+      personConfig.deleteAllPerson()
+      prizeConfig.resetDrawProgress()
+    },
+    { title: t('button.allDelete'), confirmText: t('button.allDelete'), variant: 'error' },
+  )
 }
 
 function delPersonItem(row: IPersonConfig) {
-  personConfig.deletePerson(row)
+  const msg = row.isWin
+    ? t('dialog.deleteWonPerson', { name: row.name })
+    : t('dialog.deletePerson', { name: row.name })
+  confirmDialog.value?.open(
+    msg,
+    () => personConfig.deletePerson(row),
+    { title: t('button.delete'), confirmText: t('button.delete'), variant: 'error' },
+  )
 }
 
-// 下载模板，使用默认人员信息
 async function downloadTemplate() {
-  // 获取默认人员列表
   const defaultPersonList = getDefaultPersonList(50)
-
-  // 准备导出数据，只保留需要的字段
-  const templateData = defaultPersonList.map((person) => {
-    return {
-      [t('data.number')]: person.uid,
-      [t('data.name')]: person.name,
-      [t('data.department')]: person.department,
-      [t('data.identity')]: person.identity,
-    }
-  })
-
-  // 生成 Excel 文件
+  const templateData = defaultPersonList.map(person => ({
+    [t('data.number')]: person.uid,
+    [t('data.name')]: person.name,
+    [t('data.department')]: person.department,
+    [t('data.identity')]: person.identity,
+  }))
   const XLSX = await import('xlsx')
   const worksheet = XLSX.utils.json_to_sheet(templateData)
   const workbook = XLSX.utils.book_new()
@@ -140,7 +245,7 @@ const tableColumns = computed(() => [
     label: t('data.isWin'),
     props: 'isWin',
     formatValue(row: IPersonConfig) {
-      return row.isWin ? t('data.yes') : t('data.no')
+      return row.isWin ? `${t('data.yes')}（${row.prizeName.join('、')}）` : t('data.no')
     },
   },
   {
@@ -148,7 +253,7 @@ const tableColumns = computed(() => [
     actions: [
       {
         label: t('data.delete'),
-        type: 'btn-error',
+        type: 'btn-error btn-outline',
         onClick: (row: IPersonConfig) => {
           delPersonItem(row)
         },
@@ -160,83 +265,70 @@ const tableColumns = computed(() => [
 
 <template>
   <div class="config-page">
-    <dialog ref="resetDataDialog" class="border-none modal">
-      <div class="modal-box">
-        <h3 class="text-lg font-bold">
-          {{ t('dialog.titleTip') }}
-        </h3>
-        <p class="py-4">
-          {{ t('dialog.dialogResetWinner') }}
+    <div class="config-stat-grid">
+      <div class="config-stat-card">
+        <p class="config-stat-label">
+          {{ t('admin.stats.totalPeople') }}
         </p>
-        <div class="modal-action">
-          <form method="dialog" class="flex gap-3">
-            <button class="btn btn-ghost" @click="resetDataDialog.close()">
-              {{ t('button.cancel') }}
-            </button>
-            <button class="btn btn-warning" @click="resetData">
-              {{ t('button.confirm') }}
-            </button>
-          </form>
-        </div>
-      </div>
-    </dialog>
-
-    <dialog ref="delAllDataDialog" class="border-none modal">
-      <div class="modal-box">
-        <h3 class="text-lg font-bold">
-          {{ t('dialog.titleTip') }}
-        </h3>
-        <p class="py-4">
-          {{ t('dialog.dialogDelAllPerson') }}
+        <p class="config-stat-value">
+          {{ allPersonList.length }}
         </p>
-        <div class="modal-action">
-          <form method="dialog" class="flex gap-3">
-            <button class="btn btn-ghost" @click="delAllDataDialog.close()">
-              {{ t('button.cancel') }}
-            </button>
-            <button class="btn btn-error" @click="deleteAll">
-              {{ t('button.confirm') }}
-            </button>
-          </form>
-        </div>
       </div>
-    </dialog>
-
-    <div class="config-toolbar">
-      <span class="tooltip tooltip-bottom" :data-tip="t('tooltip.uploadExcelTip')">
-        <label for="person-import" class="btn btn-primary btn-sm cursor-pointer">
-          {{ t('button.importData') }}
-        </label>
-      </span>
-      <input id="person-import" type="file" class="hidden" :accept="limitType" :disabled="importing" @change="handleFileChange">
-
-      <span class="tooltip tooltip-bottom" :data-tip="t('tooltip.downloadTemplateTip')">
-        <button class="btn btn-secondary btn-outline btn-sm" @click="downloadTemplate">
-          {{ t('button.downloadTemplate') }}
-        </button>
-      </span>
-      <button class="btn btn-accent btn-outline btn-sm" @click="exportData">
-        {{ t('button.exportResult') }}
-      </button>
-
-      <div class="hidden h-6 w-px bg-base-content/10 sm:block" />
-      <button class="btn btn-warning btn-outline btn-sm" @click="resetDataDialog.showModal()">
-        {{ t('button.resetData') }}
-      </button>
-      <button class="btn btn-error btn-outline btn-sm" @click="delAllDataDialog.showModal()">
-        {{ t('button.allDelete') }}
-      </button>
-
-      <div class="ml-auto rounded-lg bg-base-100 px-3 py-2 text-sm shadow-sm">
-        <span class="text-base-content/60">{{ t('table.luckyPeopleNumber') }}</span>
-        <strong class="ml-2 tabular-nums">{{ alreadyPersonList.length }} / {{ allPersonList.length }}</strong>
+      <div class="config-stat-card">
+        <p class="config-stat-label">
+          {{ t('admin.stats.availablePeople') }}
+        </p>
+        <p class="config-stat-value text-primary">
+          {{ notPersonList.length }}
+        </p>
+      </div>
+      <div class="config-stat-card">
+        <p class="config-stat-label">
+          {{ t('admin.stats.wonPeople') }}
+        </p>
+        <p class="config-stat-value text-success">
+          {{ alreadyPersonList.length }}
+        </p>
       </div>
     </div>
 
-    <p v-if="importing" role="status" class="flex items-center gap-2 text-sm">
-      <span class="loading loading-spinner loading-sm" />{{ t('admin.importing') }}
+    <div class="config-toolbar justify-between">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="tooltip tooltip-bottom" :data-tip="t('tooltip.uploadExcelTip')">
+          <label for="person-import" class="btn btn-primary btn-sm cursor-pointer" :class="{ 'btn-disabled': importing }">
+            {{ t('button.importData') }}
+          </label>
+        </span>
+        <input id="person-import" type="file" class="hidden" :accept="limitType" :disabled="importing" @change="handleFileChange">
+
+        <button type="button" class="btn btn-secondary btn-outline btn-sm" @click="openAddPersonDialog">
+          {{ t('button.addPerson') }}
+        </button>
+
+        <span class="tooltip tooltip-bottom" :data-tip="t('tooltip.downloadTemplateTip')">
+          <button type="button" class="btn btn-ghost btn-sm border border-base-content/15" @click="downloadTemplate">
+            {{ t('button.downloadTemplate') }}
+          </button>
+        </span>
+        <button type="button" class="btn btn-ghost btn-sm border border-base-content/15" :disabled="allPersonList.length === 0" @click="exportData">
+          {{ t('button.exportResult') }}
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="btn btn-warning btn-outline btn-sm" :disabled="alreadyPersonList.length === 0" @click="confirmResetWinners">
+          {{ t('button.resetData') }}
+        </button>
+        <button type="button" class="btn btn-error btn-outline btn-sm" :disabled="allPersonList.length === 0" @click="confirmDeleteAll">
+          {{ t('button.allDelete') }}
+        </button>
+      </div>
+    </div>
+
+    <p v-if="importing" role="status" class="m-0 flex items-center gap-2 text-sm">
+      <span class="loading loading-spinner loading-sm text-primary" />{{ t('admin.importing') }}
     </p>
-    <p class="text-sm text-base-content/60">
+    <p class="m-0 text-xs text-base-content/60">
       {{ t('admin.importLimits') }}
     </p>
     <div v-if="importError" role="alert" class="alert alert-error text-sm">
@@ -244,8 +336,105 @@ const tableColumns = computed(() => [
     </div>
 
     <section class="config-section">
-      <DaisyuiTable :table-columns="tableColumns" :data="allPersonList" />
+      <header class="config-section-header">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="join">
+            <button
+              type="button" class="btn btn-xs join-item"
+              :class="statusFilter === 'all' ? 'btn-neutral' : 'btn-ghost'"
+              @click="statusFilter = 'all'"
+            >
+              {{ t('admin.search.filterAll') }} ({{ allPersonList.length }})
+            </button>
+            <button
+              type="button" class="btn btn-xs join-item"
+              :class="statusFilter === 'notWin' ? 'btn-neutral' : 'btn-ghost'"
+              @click="statusFilter = 'notWin'"
+            >
+              {{ t('admin.search.filterNotWin') }} ({{ notPersonList.length }})
+            </button>
+            <button
+              type="button" class="btn btn-xs join-item"
+              :class="statusFilter === 'won' ? 'btn-neutral' : 'btn-ghost'"
+              @click="statusFilter = 'won'"
+            >
+              {{ t('admin.search.filterWon') }} ({{ alreadyPersonList.length }})
+            </button>
+          </div>
+        </div>
+        <div class="flex w-full items-center gap-2 sm:w-auto">
+          <input
+            v-model="searchQuery" type="search" :placeholder="t('admin.search.personPlaceholder')"
+            class="input input-bordered input-sm w-full sm:w-64"
+          >
+          <button v-if="hasActiveFilter" type="button" class="btn btn-ghost btn-xs whitespace-nowrap" @click="clearFilters">
+            {{ t('admin.search.clearFilter') }}
+          </button>
+        </div>
+      </header>
+
+      <div v-if="allPersonList.length === 0" class="config-empty">
+        <p class="m-0 max-w-md leading-6">
+          {{ t('admin.mediaUi.personEmptyHint') }}
+        </p>
+        <div class="mt-2 flex flex-wrap justify-center gap-2">
+          <label for="person-import" class="btn btn-primary btn-sm cursor-pointer">{{ t('button.importData') }}</label>
+          <button type="button" class="btn btn-secondary btn-outline btn-sm" @click="loadSamplePeople">
+            {{ t('button.useDefault') }}
+          </button>
+        </div>
+      </div>
+      <div v-else-if="filteredPersonList.length === 0" class="config-empty">
+        <p class="m-0">
+          {{ t('admin.search.noMatch') }}
+        </p>
+        <button type="button" class="btn btn-ghost btn-sm" @click="clearFilters">
+          {{ t('admin.search.clearFilter') }}
+        </button>
+      </div>
+      <DaisyuiTable v-else :table-columns="tableColumns" :data="filteredPersonList" />
     </section>
+
+    <dialog ref="addPersonDialog" class="border-none modal">
+      <div class="modal-box max-w-md">
+        <h3 class="m-0 text-lg font-bold">
+          {{ t('admin.personForm.title') }}
+        </h3>
+        <p class="mt-1.5 mb-4 text-xs leading-5 text-base-content/65">
+          {{ t('admin.personForm.hint') }}
+        </p>
+        <form class="space-y-3" @submit.prevent="submitNewPerson">
+          <label class="config-field">
+            <span class="label"><span class="label-text">{{ t('data.number') }} *</span></span>
+            <input v-model="newPersonForm.uid" type="text" :placeholder="t('admin.personForm.uidPlaceholder')" class="input input-bordered input-sm w-full">
+          </label>
+          <label class="config-field">
+            <span class="label"><span class="label-text">{{ t('data.name') }} *</span></span>
+            <input v-model="newPersonForm.name" type="text" :placeholder="t('admin.personForm.namePlaceholder')" class="input input-bordered input-sm w-full">
+          </label>
+          <label class="config-field">
+            <span class="label"><span class="label-text">{{ t('data.department') }}</span></span>
+            <input v-model="newPersonForm.department" type="text" :placeholder="t('admin.personForm.departmentPlaceholder')" class="input input-bordered input-sm w-full">
+          </label>
+          <label class="config-field">
+            <span class="label"><span class="label-text">{{ t('data.identity') }}</span></span>
+            <input v-model="newPersonForm.identity" type="text" :placeholder="t('admin.personForm.identityPlaceholder')" class="input input-bordered input-sm w-full">
+          </label>
+          <p v-if="newPersonError" role="alert" class="m-0 rounded-lg bg-error/10 px-3 py-2 text-xs text-error">
+            {{ newPersonError }}
+          </p>
+          <div class="modal-action mt-5">
+            <button type="button" class="btn btn-ghost btn-sm" @click="addPersonDialog?.close()">
+              {{ t('button.cancel') }}
+            </button>
+            <button type="submit" class="btn btn-primary btn-sm">
+              {{ t('button.confirm') }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
     <ConfirmDialog ref="confirmDialog" />
   </div>
 </template>
