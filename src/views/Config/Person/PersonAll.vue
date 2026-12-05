@@ -253,7 +253,7 @@ const tableColumns = computed(() => [
     actions: [
       {
         label: t('data.delete'),
-        type: 'btn-error btn-outline',
+        type: 'admin-btn-danger',
         onClick: (row: IPersonConfig) => {
           delPersonItem(row)
         },
@@ -265,8 +265,8 @@ const tableColumns = computed(() => [
 
 <template>
   <div class="config-page">
-    <div class="config-stat-grid">
-      <div class="config-stat-card">
+    <div class="config-stat-bar">
+      <div class="config-stat-item">
         <p class="config-stat-label">
           {{ t('admin.stats.totalPeople') }}
         </p>
@@ -274,100 +274,91 @@ const tableColumns = computed(() => [
           {{ allPersonList.length }}
         </p>
       </div>
-      <div class="config-stat-card">
+      <div class="config-stat-item">
         <p class="config-stat-label">
           {{ t('admin.stats.availablePeople') }}
         </p>
-        <p class="config-stat-value text-primary">
+        <p class="config-stat-value">
           {{ notPersonList.length }}
         </p>
       </div>
-      <div class="config-stat-card">
+      <div class="config-stat-item">
         <p class="config-stat-label">
           {{ t('admin.stats.wonPeople') }}
         </p>
-        <p class="config-stat-value text-success">
+        <p class="config-stat-value">
           {{ alreadyPersonList.length }}
         </p>
       </div>
     </div>
 
-    <div class="config-toolbar justify-between">
+    <div class="config-toolbar">
       <div class="flex flex-wrap items-center gap-2">
-        <span class="tooltip tooltip-bottom" :data-tip="t('tooltip.uploadExcelTip')">
-          <label for="person-import" class="btn btn-primary btn-sm cursor-pointer" :class="{ 'btn-disabled': importing }">
-            {{ t('button.importData') }}
-          </label>
-        </span>
+        <label for="person-import" class="admin-btn admin-btn-primary" :class="{ 'is-disabled': importing }" :title="t('tooltip.uploadExcelTip')">
+          {{ t('button.importData') }}
+        </label>
         <input id="person-import" type="file" class="hidden" :accept="limitType" :disabled="importing" @change="handleFileChange">
 
-        <button type="button" class="btn btn-secondary btn-outline btn-sm" @click="openAddPersonDialog">
+        <button type="button" class="admin-btn admin-btn-secondary" @click="openAddPersonDialog">
           {{ t('button.addPerson') }}
         </button>
 
-        <span class="tooltip tooltip-bottom" :data-tip="t('tooltip.downloadTemplateTip')">
-          <button type="button" class="btn btn-ghost btn-sm border border-base-content/15" @click="downloadTemplate">
-            {{ t('button.downloadTemplate') }}
-          </button>
-        </span>
-        <button type="button" class="btn btn-ghost btn-sm border border-base-content/15" :disabled="allPersonList.length === 0" @click="exportData">
+        <button type="button" class="admin-btn admin-btn-secondary" :title="t('tooltip.downloadTemplateTip')" @click="downloadTemplate">
+          {{ t('button.downloadTemplate') }}
+        </button>
+        <button type="button" class="admin-btn admin-btn-secondary" :disabled="allPersonList.length === 0" @click="exportData">
           {{ t('button.exportResult') }}
         </button>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" class="btn btn-warning btn-outline btn-sm" :disabled="alreadyPersonList.length === 0" @click="confirmResetWinners">
+        <button type="button" class="admin-btn admin-btn-secondary" :disabled="alreadyPersonList.length === 0" @click="confirmResetWinners">
           {{ t('button.resetData') }}
         </button>
-        <button type="button" class="btn btn-error btn-outline btn-sm" :disabled="allPersonList.length === 0" @click="confirmDeleteAll">
+        <button type="button" class="admin-btn admin-btn-danger" :disabled="allPersonList.length === 0" @click="confirmDeleteAll">
           {{ t('button.allDelete') }}
         </button>
       </div>
     </div>
 
-    <p v-if="importing" role="status" class="m-0 flex items-center gap-2 text-sm">
-      <span class="loading loading-spinner loading-sm text-primary" />{{ t('admin.importing') }}
+    <p v-if="importing" role="status" class="m-0 flex items-center gap-2 text-sm text-zinc-700">
+      <span class="loading loading-spinner loading-sm" />{{ t('admin.importing') }}
     </p>
-    <p class="m-0 text-xs text-base-content/60">
-      {{ t('admin.importLimits') }}
-    </p>
-    <div v-if="importError" role="alert" class="alert alert-error text-sm">
+    <div v-if="importError" role="alert" class="config-notice config-notice-error">
       {{ importError }}
     </div>
 
     <section class="config-section">
       <header class="config-section-header">
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="join">
-            <button
-              type="button" class="btn btn-xs join-item"
-              :class="statusFilter === 'all' ? 'btn-neutral' : 'btn-ghost'"
-              @click="statusFilter = 'all'"
-            >
-              {{ t('admin.search.filterAll') }} ({{ allPersonList.length }})
-            </button>
-            <button
-              type="button" class="btn btn-xs join-item"
-              :class="statusFilter === 'notWin' ? 'btn-neutral' : 'btn-ghost'"
-              @click="statusFilter = 'notWin'"
-            >
-              {{ t('admin.search.filterNotWin') }} ({{ notPersonList.length }})
-            </button>
-            <button
-              type="button" class="btn btn-xs join-item"
-              :class="statusFilter === 'won' ? 'btn-neutral' : 'btn-ghost'"
-              @click="statusFilter = 'won'"
-            >
-              {{ t('admin.search.filterWon') }} ({{ alreadyPersonList.length }})
-            </button>
-          </div>
+        <div class="inline-flex rounded-lg bg-zinc-100 p-0.5">
+          <button
+            type="button" class="rounded-md px-3 py-1 text-xs font-medium transition-colors"
+            :class="statusFilter === 'all' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'"
+            @click="statusFilter = 'all'"
+          >
+            {{ t('admin.search.filterAll') }} ({{ allPersonList.length }})
+          </button>
+          <button
+            type="button" class="rounded-md px-3 py-1 text-xs font-medium transition-colors"
+            :class="statusFilter === 'notWin' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'"
+            @click="statusFilter = 'notWin'"
+          >
+            {{ t('admin.search.filterNotWin') }} ({{ notPersonList.length }})
+          </button>
+          <button
+            type="button" class="rounded-md px-3 py-1 text-xs font-medium transition-colors"
+            :class="statusFilter === 'won' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'"
+            @click="statusFilter = 'won'"
+          >
+            {{ t('admin.search.filterWon') }} ({{ alreadyPersonList.length }})
+          </button>
         </div>
         <div class="flex w-full items-center gap-2 sm:w-auto">
           <input
             v-model="searchQuery" type="search" :placeholder="t('admin.search.personPlaceholder')"
             class="input input-bordered input-sm w-full sm:w-64"
           >
-          <button v-if="hasActiveFilter" type="button" class="btn btn-ghost btn-xs whitespace-nowrap" @click="clearFilters">
+          <button v-if="hasActiveFilter" type="button" class="admin-btn admin-btn-ghost admin-btn-sm" @click="clearFilters">
             {{ t('admin.search.clearFilter') }}
           </button>
         </div>
@@ -377,9 +368,12 @@ const tableColumns = computed(() => [
         <p class="m-0 max-w-md leading-6">
           {{ t('admin.mediaUi.personEmptyHint') }}
         </p>
+        <p class="m-0 text-xs text-zinc-400">
+          {{ t('admin.importLimits') }}
+        </p>
         <div class="mt-2 flex flex-wrap justify-center gap-2">
-          <label for="person-import" class="btn btn-primary btn-sm cursor-pointer">{{ t('button.importData') }}</label>
-          <button type="button" class="btn btn-secondary btn-outline btn-sm" @click="loadSamplePeople">
+          <label for="person-import" class="admin-btn admin-btn-primary">{{ t('button.importData') }}</label>
+          <button type="button" class="admin-btn admin-btn-secondary" @click="loadSamplePeople">
             {{ t('button.useDefault') }}
           </button>
         </div>
@@ -388,19 +382,23 @@ const tableColumns = computed(() => [
         <p class="m-0">
           {{ t('admin.search.noMatch') }}
         </p>
-        <button type="button" class="btn btn-ghost btn-sm" @click="clearFilters">
+        <button type="button" class="admin-btn admin-btn-secondary admin-btn-sm" @click="clearFilters">
           {{ t('admin.search.clearFilter') }}
         </button>
       </div>
       <DaisyuiTable v-else :table-columns="tableColumns" :data="filteredPersonList" />
     </section>
 
+    <p v-if="allPersonList.length > 0" class="m-0 text-xs text-zinc-400">
+      {{ t('admin.importLimits') }}
+    </p>
+
     <dialog ref="addPersonDialog" class="border-none modal">
-      <div class="modal-box max-w-md">
-        <h3 class="m-0 text-lg font-bold">
+      <div class="modal-box max-w-md rounded-xl border border-zinc-200 bg-white p-6 text-zinc-900 shadow-lg">
+        <h3 class="m-0 text-base font-semibold text-zinc-900">
           {{ t('admin.personForm.title') }}
         </h3>
-        <p class="mt-1.5 mb-4 text-xs leading-5 text-base-content/65">
+        <p class="mt-1.5 mb-4 text-xs leading-5 text-zinc-500">
           {{ t('admin.personForm.hint') }}
         </p>
         <form class="space-y-3" @submit.prevent="submitNewPerson">
@@ -420,14 +418,14 @@ const tableColumns = computed(() => [
             <span class="label"><span class="label-text">{{ t('data.identity') }}</span></span>
             <input v-model="newPersonForm.identity" type="text" :placeholder="t('admin.personForm.identityPlaceholder')" class="input input-bordered input-sm w-full">
           </label>
-          <p v-if="newPersonError" role="alert" class="m-0 rounded-lg bg-error/10 px-3 py-2 text-xs text-error">
+          <p v-if="newPersonError" role="alert" class="m-0 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
             {{ newPersonError }}
           </p>
-          <div class="modal-action mt-5">
-            <button type="button" class="btn btn-ghost btn-sm" @click="addPersonDialog?.close()">
+          <div class="modal-action mt-5 flex items-center justify-end gap-2">
+            <button type="button" class="admin-btn admin-btn-secondary" @click="addPersonDialog?.close()">
               {{ t('button.cancel') }}
             </button>
-            <button type="submit" class="btn btn-primary btn-sm">
+            <button type="submit" class="admin-btn admin-btn-primary">
               {{ t('button.confirm') }}
             </button>
           </div>

@@ -70,44 +70,40 @@ function exportRecovery() {
           {{ t('admin.backup') }}
         </h2>
         <p class="config-section-subtitle">
-          {{ t('admin.backupDescription') }}
+          {{ t('admin.faceUi.backupTip') }}
         </p>
       </div>
-      <span v-if="busy" class="loading loading-spinner loading-sm text-primary" />
+      <span v-if="busy" class="loading loading-spinner loading-sm text-zinc-700" />
     </header>
     <div class="config-section-body space-y-4">
-      <div class="rounded-xl border border-info/30 bg-info/10 px-4 py-3 text-sm leading-6 text-base-content">
-        {{ t('admin.faceUi.backupTip') }}
-      </div>
-
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div class="flex flex-col justify-between gap-3 rounded-xl border border-base-content/10 bg-base-200/35 p-4">
+      <div class="grid grid-cols-1 divide-y divide-zinc-100 md:grid-cols-2 md:divide-x md:divide-y-0">
+        <div class="flex flex-col justify-between gap-4 pb-5 md:pr-6 md:pb-0">
           <div>
-            <h3 class="m-0 text-sm font-semibold text-base-content">
+            <h3 class="m-0 text-sm font-medium text-zinc-900">
               {{ t('admin.faceUi.exportCardTitle') }}
             </h3>
-            <p class="mt-1 mb-0 text-xs leading-5 text-base-content/65">
+            <p class="mt-1 mb-0 text-xs leading-5 text-zinc-500">
               {{ t('admin.faceUi.exportCardHint') }}
             </p>
           </div>
           <div>
-            <button type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="exportBackup">
+            <button type="button" class="admin-btn admin-btn-primary" :disabled="busy" @click="exportBackup">
               {{ t('admin.exportBackup') }}
             </button>
           </div>
         </div>
 
-        <div class="flex flex-col justify-between gap-3 rounded-xl border border-base-content/10 bg-base-200/35 p-4">
+        <div class="flex flex-col justify-between gap-4 pt-5 md:pt-0 md:pl-6">
           <div>
-            <h3 class="m-0 text-sm font-semibold text-base-content">
+            <h3 class="m-0 text-sm font-medium text-zinc-900">
               {{ t('admin.faceUi.restoreCardTitle') }}
             </h3>
-            <p class="mt-1 mb-0 text-xs leading-5 text-base-content/65">
+            <p class="mt-1 mb-0 text-xs leading-5 text-zinc-500">
               {{ t('admin.faceUi.restoreCardHint') }}
             </p>
           </div>
           <div>
-            <label class="btn btn-secondary btn-outline btn-sm" :class="{ 'btn-disabled': busy }" for="backup-import">
+            <label class="admin-btn admin-btn-secondary" :class="{ 'is-disabled': busy }" for="backup-import">
               {{ t('admin.restoreBackup') }}
             </label>
             <input id="backup-import" type="file" accept=".json,application/json" class="hidden" :disabled="busy" @change="importBackup">
@@ -115,12 +111,12 @@ function exportRecovery() {
         </div>
       </div>
 
-      <p v-if="error" role="alert" class="m-0 rounded-lg bg-error/10 px-3 py-2 text-sm text-error">
+      <p v-if="error" role="alert" class="config-notice config-notice-error m-0">
         {{ error }}
       </p>
-      <div v-if="persistenceIssue" role="alert" class="alert alert-warning text-sm">
+      <div v-if="persistenceIssue" role="alert" class="config-notice config-notice-warn">
         <span>{{ t(persistenceIssue) }}</span>
-        <button type="button" class="btn btn-sm" @click="exportRecovery">
+        <button type="button" class="admin-btn admin-btn-secondary admin-btn-sm" @click="exportRecovery">
           {{ t('admin.exportRecovery') }}
         </button>
       </div>

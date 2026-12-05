@@ -21,7 +21,7 @@ const { t } = useI18n()
           <a
             href="https://github.com/ElioGrove/elio-lucky-draw"
             target="_blank" rel="noopener noreferrer"
-            class="btn btn-primary btn-sm h-auto min-h-10 max-w-full whitespace-normal py-2 text-center"
+            class="admin-btn admin-btn-primary"
           >
             {{ t('support.githubButton') }}
           </a>

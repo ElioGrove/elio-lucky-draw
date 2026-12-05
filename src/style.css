@@ -3,56 +3,262 @@
 @tailwind utilities;
 
 @layer components {
-    .config-shell,
-    .config-shell *,
-    .config-shell *::before,
-    .config-shell *::after {
+    /* Scoped zero-specificity reset for admin UI & dialogs because Tailwind preflight is disabled globally */
+    :where(.config-shell, .modal-box, .config-floating-bar),
+    :where(.config-shell, .modal-box, .config-floating-bar) :where(*, *::before, *::after) {
         box-sizing: border-box;
+        border-width: 0;
+        border-style: solid;
+        border-color: #e4e4e7;
+    }
+
+    :where(.config-shell, .modal-box, .config-floating-bar) button {
+        font-family: inherit;
+        background-color: transparent;
+        background-image: none;
+        appearance: none;
+        -webkit-appearance: none;
+        cursor: pointer;
+    }
+
+    :where(.config-shell, .modal-box) button:disabled {
+        cursor: not-allowed;
+    }
+
+    /* Clean single vector chevron on <select> (eliminates DaisyUI split-triangle / native arrow collision) */
+    .config-shell select.select,
+    .modal-box select.select {
+        display: inline-block;
+        appearance: none;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        line-height: 1.25rem;
+        overflow: hidden;
+        background-color: #ffffff;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 0.75rem center;
+        background-size: 14px 14px;
+        padding-right: 2.25rem;
+        border: 1px solid #d4d4d8;
+        border-radius: 0.5rem;
+        color: #18181b;
+    }
+
+    .config-shell select.select::picker-icon,
+    .modal-box select.select::picker-icon {
+        display: none;
+    }
+
+    .config-shell input.input,
+    .modal-box input.input {
+        background-color: #ffffff;
+        border: 1px solid #d4d4d8;
+        border-radius: 0.5rem;
+        color: #18181b;
+    }
+
+    .config-shell input.input:focus,
+    .config-shell select.select:focus,
+    .modal-box input.input:focus,
+    .modal-box select.select:focus {
+        outline: 2px solid rgba(24, 24, 27, 0.14);
+        outline-offset: 0;
+        border-color: #18181b;
+    }
+
+    /* Crisp toggle switches (single neutral ink accent, visible track border) */
+    .config-shell .toggle,
+    .modal-box .toggle {
+        border: 1px solid #d4d4d8;
+        background-color: #e4e4e7;
+        --tglbg: #ffffff;
+    }
+
+    .config-shell .toggle:checked,
+    .modal-box .toggle:checked {
+        border-color: #18181b;
+        background-color: #18181b;
+        color: #18181b;
+    }
+
+    /* Crisp progress controls using neutral ink */
+    .config-shell .progress {
+        background-color: #e4e4e7;
+    }
+
+    .config-shell .progress::-webkit-progress-value {
+        background-color: #18181b;
+    }
+
+    .config-shell .progress::-moz-progress-bar {
+        background-color: #18181b;
+    }
+
+    /* Color picker swatch always has a crisp border so #ffffff stays visible */
+    .config-shell .vc-color-wrap {
+        border: 1px solid #d4d4d8 !important;
+        border-radius: 0.375rem !important;
+        box-shadow: none !important;
+    }
+
+    /* Unified 4-tier button system (zero rainbow colors, identical sizing for <button> & <label>) */
+    .admin-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.375rem;
+        height: 2.125rem;
+        padding: 0 0.875rem;
+        border-radius: 0.5rem;
+        border: 1px solid transparent;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        line-height: 1;
+        white-space: nowrap;
+        text-decoration: none;
+        user-select: none;
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .admin-btn-sm {
+        height: 1.75rem;
+        padding: 0 0.625rem;
+        border-radius: 0.375rem;
+        font-size: 0.75rem;
+    }
+
+    .admin-btn-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.75rem;
+        height: 1.75rem;
+        padding: 0;
+        border-radius: 0.375rem;
+        border: 1px solid #e4e4e7;
+        background-color: #ffffff;
+        color: #3f3f46;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .admin-btn-icon:hover:not(:disabled) {
+        background-color: #f4f4f5;
+        border-color: #d4d4d8;
+        color: #18181b;
+    }
+
+    .admin-btn-primary {
+        background-color: #18181b;
+        border-color: #18181b;
+        color: #ffffff;
+    }
+
+    .admin-btn-primary:hover:not(:disabled):not(.is-disabled) {
+        background-color: #27272a;
+        border-color: #27272a;
+    }
+
+    .admin-btn-secondary {
+        background-color: #ffffff;
+        border-color: #d4d4d8;
+        color: #18181b;
+    }
+
+    .admin-btn-secondary:hover:not(:disabled):not(.is-disabled) {
+        background-color: #f4f4f5;
+        border-color: #a1a1aa;
+    }
+
+    .admin-btn-ghost {
+        background-color: transparent;
+        border-color: transparent;
+        color: #52525b;
+    }
+
+    .admin-btn-ghost:hover:not(:disabled):not(.is-disabled) {
+        background-color: #f4f4f5;
+        color: #18181b;
+    }
+
+    .admin-btn-danger {
+        background-color: #ffffff;
+        border-color: #fecaca;
+        color: #b91c1c;
+    }
+
+    .admin-btn-danger:hover:not(:disabled):not(.is-disabled) {
+        background-color: #fef2f2;
+        border-color: #f87171;
+        color: #991b1b;
+    }
+
+    .admin-btn-danger-solid {
+        background-color: #dc2626;
+        border-color: #dc2626;
+        color: #ffffff;
+    }
+
+    .admin-btn-danger-solid:hover:not(:disabled):not(.is-disabled) {
+        background-color: #b91c1c;
+        border-color: #b91c1c;
+    }
+
+    .admin-btn:disabled,
+    .admin-btn.is-disabled,
+    .admin-btn-icon:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        pointer-events: none;
     }
 
     .config-page {
-        @apply flex min-w-0 flex-col gap-5;
+        @apply flex min-w-0 flex-col gap-6;
     }
 
     .config-frame {
-        @apply mx-auto w-full max-w-[1280px];
-    }
-
-    .config-content-panel {
-        @apply min-w-0;
-    }
-
-    .config-content-panel > * {
-        width: 100%;
-        min-width: 0;
+        @apply mx-auto w-full max-w-[1160px];
     }
 
     .config-toolbar {
-        @apply flex flex-wrap items-center gap-2.5 rounded-xl border border-base-content/10 bg-base-200/50 p-3;
+        @apply flex flex-wrap items-center justify-between gap-3;
     }
 
     .config-section {
-        @apply overflow-hidden rounded-xl border border-base-content/10 bg-base-100;
+        background-color: #ffffff;
+        border: 1px solid #e4e4e7;
+        border-radius: 0.75rem;
+        overflow: hidden;
     }
 
     .config-section-danger {
-        @apply overflow-hidden rounded-xl border border-error/25 bg-error/[0.02];
+        background-color: #ffffff;
+        border: 1px solid #fecaca;
+        border-radius: 0.75rem;
+        overflow: hidden;
     }
 
     .config-section-header {
-        @apply flex flex-wrap items-center justify-between gap-3 border-b border-base-content/10 bg-base-200/35 px-4 py-3;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.875rem 1.25rem;
+        border-bottom: 1px solid #f4f4f5;
     }
 
     .config-section-title {
-        @apply m-0 text-base font-semibold text-base-content;
+        @apply m-0 text-[15px] font-semibold text-zinc-900;
     }
 
     .config-section-subtitle {
-        @apply m-0 mt-0.5 text-xs leading-5 text-base-content/60;
+        @apply m-0 mt-0.5 text-xs leading-5 text-zinc-500;
     }
 
     .config-section-body {
-        @apply p-4 sm:p-5;
+        @apply p-5;
     }
 
     .config-form-grid {
@@ -68,45 +274,118 @@
     }
 
     .config-field > .label .label-text {
-        @apply text-sm font-medium text-base-content/85;
+        @apply text-[13px] font-medium text-zinc-800;
     }
 
     .config-hint {
-        @apply m-0 mt-1.5 text-xs leading-5 text-base-content/60;
+        @apply m-0 mt-1.5 text-xs leading-5 text-zinc-500;
     }
 
-    .config-stat-grid {
-        @apply grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4;
+    .config-stat-bar {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        background-color: #ffffff;
+        border: 1px solid #e4e4e7;
+        border-radius: 0.75rem;
+        overflow: hidden;
     }
 
-    .config-stat-card {
-        @apply rounded-xl border border-base-content/10 bg-base-200/40 px-4 py-3;
+    .config-stat-item {
+        padding: 0.875rem 1.125rem;
+        border-right: 1px solid #f4f4f5;
+        border-bottom: 1px solid #f4f4f5;
     }
 
     .config-stat-label {
-        @apply m-0 text-xs font-medium text-base-content/60;
+        @apply m-0 text-xs text-zinc-500;
     }
 
     .config-stat-value {
-        @apply m-0 mt-1 text-xl font-bold tabular-nums text-base-content;
+        @apply m-0 mt-1 text-xl font-semibold tabular-nums text-zinc-900;
     }
 
-    .config-toggle-card {
-        @apply flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-base-content/10 bg-base-100 px-4 py-3 transition-colors hover:border-base-content/20 hover:bg-base-200/30;
+    .config-notice {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+        border-radius: 0.625rem;
+        border: 1px solid #e4e4e7;
+        background-color: #ffffff;
+        font-size: 0.8125rem;
+        line-height: 1.5;
+        color: #3f3f46;
+    }
+
+    .config-notice-warn {
+        border-color: #fde68a;
+        background-color: #fffbeb;
+        color: #78350f;
+    }
+
+    .config-notice-error {
+        border-color: #fecaca;
+        background-color: #fef2f2;
+        color: #991b1b;
+    }
+
+    .config-toggle-row {
+        display: flex;
+        cursor: pointer;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.875rem 0;
+        border-top: 1px solid #f4f4f5;
+    }
+
+    .config-toggle-row:first-child {
+        border-top-width: 0;
+        padding-top: 0;
+    }
+
+    .config-toggle-row:last-child {
+        padding-bottom: 0;
     }
 
     .config-list-row {
-        @apply flex flex-col gap-2.5 border-b border-base-content/10 px-4 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between;
+        display: flex;
+        flex-direction: column;
+        gap: 0.625rem;
+        padding: 0.75rem 1.25rem;
+        border-bottom: 1px solid #f4f4f5;
+    }
+
+    .config-list-row:last-child {
+        border-bottom-width: 0;
+    }
+
+    @media (min-width: 640px) {
+        .config-list-row {
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+        }
     }
 
     .config-empty {
-        @apply flex min-h-36 flex-col items-center justify-center gap-2 px-4 py-8 text-center text-sm text-base-content/60;
+        @apply flex min-h-40 flex-col items-center justify-center gap-2.5 px-4 py-10 text-center text-sm text-zinc-500;
     }
 
     .config-shell .input:not(.input-sm),
     .config-shell .select:not(.select-sm) {
-        height: 2.5rem;
-        min-height: 2.5rem;
+        height: 2.375rem;
+        min-height: 2.375rem;
+        font-size: 0.875rem;
+    }
+
+    .config-shell .input-sm,
+    .config-shell .select-sm {
+        height: 2.125rem;
+        min-height: 2.125rem;
+        font-size: 0.8125rem;
     }
 
     .config-shell[data-theme="light"] .markdown-body,

@@ -37,26 +37,26 @@ const actionsColumns = computed<any[]>(() => {
 <template>
   <div class="max-w-full overflow-x-auto">
     <table class="table min-w-[720px]">
-      <thead class="bg-base-200/70 text-base-content/70">
+      <thead class="bg-zinc-50 text-zinc-500">
         <tr>
-          <th v-for="(item, index) in dataColumns" :key="index">
+          <th v-for="(item, index) in dataColumns" :key="index" class="font-medium">
             {{ item.label }}
           </th>
-          <th v-for="(_, index) in actionsColumns" :key="index">
+          <th v-for="(_, index) in actionsColumns" :key="index" class="font-medium">
             {{ t('table.operation') }}
           </th>
         </tr>
       </thead>
       <tbody v-if="data.length > 0">
-        <tr v-for="item in visibleRows" :key="item.id" class="border-base-content/10 hover:bg-base-200/40">
-          <td v-for="(column, index) in dataColumns" :key="index">
+        <tr v-for="item in visibleRows" :key="item.id" class="border-b border-zinc-100 hover:bg-zinc-50/70">
+          <td v-for="(column, index) in dataColumns" :key="index" class="text-sm text-zinc-800">
             <span v-if="column.formatValue">{{ column.formatValue(item) }}</span>
             <span v-else>{{ item[column.props] }}</span>
           </td>
           <td v-for="(column, index) in actionsColumns" :key="index">
             <div class="flex flex-wrap gap-2">
               <button
-                v-for="action in column.actions" :key="action.label" class="btn btn-xs whitespace-nowrap" :class="action.type"
+                v-for="action in column.actions" :key="action.label" type="button" class="admin-btn admin-btn-sm" :class="action.type"
                 @click="action.onClick(item)"
               >
                 {{ action.label }}
@@ -73,18 +73,18 @@ const actionsColumns = computed<any[]>(() => {
         </tr>
       </tbody>
     </table>
-    <nav v-if="data.length" class="flex flex-wrap items-center justify-end gap-3 border-t border-base-content/10 p-3" :aria-label="t('admin.pagination')">
-      <label class="flex items-center gap-2 text-sm">
+    <nav v-if="data.length" class="flex flex-wrap items-center justify-end gap-3 border-t border-zinc-100 px-4 py-3" :aria-label="t('admin.pagination')">
+      <label class="flex items-center gap-2 text-xs text-zinc-500">
         {{ t('admin.pageSize') }}
         <select v-model="pageSize" class="select select-bordered select-sm">
           <option v-for="size in [25, 50, 100]" :key="size" :value="size">{{ size }}</option>
         </select>
       </label>
-      <span class="text-sm tabular-nums">{{ t('admin.pageInfo', { page, pages: pageCount, count: data.length }) }}</span>
-      <button class="btn btn-sm" :disabled="page === 1" @click="page--">
+      <span class="text-xs text-zinc-500 tabular-nums">{{ t('admin.pageInfo', { page, pages: pageCount, count: data.length }) }}</span>
+      <button type="button" class="admin-btn admin-btn-secondary admin-btn-sm" :disabled="page === 1" @click="page--">
         {{ t('admin.previous') }}
       </button>
-      <button class="btn btn-sm" :disabled="page === pageCount" @click="page++">
+      <button type="button" class="admin-btn admin-btn-secondary admin-btn-sm" :disabled="page === pageCount" @click="page++">
         {{ t('admin.next') }}
       </button>
     </nav>

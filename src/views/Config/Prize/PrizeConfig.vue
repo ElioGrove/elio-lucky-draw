@@ -153,16 +153,16 @@ async function delAll() {
 
 <template>
   <div class="config-page">
-    <div class="config-stat-grid">
-      <div class="config-stat-card">
+    <div class="config-stat-bar">
+      <div class="config-stat-item">
         <p class="config-stat-label">
           {{ t('admin.stats.activePrizes') }}
         </p>
-        <p class="config-stat-value text-primary">
+        <p class="config-stat-value">
           {{ activePrizesCount }}
         </p>
       </div>
-      <div class="config-stat-card">
+      <div class="config-stat-item">
         <p class="config-stat-label">
           {{ t('admin.stats.remainingSlots') }}
         </p>
@@ -170,53 +170,53 @@ async function delAll() {
           {{ totalRemainingSlots }}
         </p>
       </div>
-      <div class="config-stat-card">
+      <div class="config-stat-item">
         <p class="config-stat-label">
           {{ t('admin.stats.completedPrizes') }}
         </p>
-        <p class="config-stat-value text-success">
+        <p class="config-stat-value">
           {{ completedPrizesCount }}
         </p>
       </div>
-      <div class="config-stat-card">
+      <div class="config-stat-item">
         <p class="config-stat-label">
           {{ t('admin.stats.availablePeople') }}
         </p>
-        <p class="config-stat-value" :class="hasQuotaShortage ? 'text-warning' : ''">
+        <p class="config-stat-value" :class="hasQuotaShortage ? '!text-amber-700' : ''">
           {{ notPersonList.length }}
         </p>
       </div>
     </div>
 
-    <div v-if="allPersonList.length === 0" role="status" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning-content">
+    <div v-if="allPersonList.length === 0" role="status" class="config-notice config-notice-warn">
       <span>{{ t('admin.prizeUi.noPeopleWarning') }}</span>
-      <button type="button" class="btn btn-warning btn-xs" @click="router.push('/config/person/all')">
+      <button type="button" class="admin-btn admin-btn-secondary admin-btn-sm shrink-0" @click="router.push('/config/person/all')">
         {{ t('sidebar.personList') }}
       </button>
     </div>
-    <div v-else-if="hasQuotaShortage" role="alert" class="rounded-xl border border-warning/50 bg-warning/15 px-4 py-3 text-sm leading-6 text-warning-content">
+    <div v-else-if="hasQuotaShortage" role="alert" class="config-notice config-notice-warn">
       {{ t('admin.prizeUi.quotaWarning', { available: notPersonList.length, needed: nonAllRemainingSlots }) }}
     </div>
-    <div v-else-if="nonAllRemainingSlots > 0" role="status" class="rounded-xl border border-success/30 bg-success/10 px-4 py-2.5 text-sm text-success-content">
+    <div v-else-if="nonAllRemainingSlots > 0" role="status" class="config-notice">
       {{ t('admin.prizeUi.quotaOk', { available: notPersonList.length, needed: nonAllRemainingSlots }) }}
     </div>
 
-    <div class="config-toolbar justify-between">
-      <div class="flex flex-wrap items-center gap-2">
-        <button type="button" class="btn btn-primary btn-sm" @click="addPrize">
+    <div class="config-toolbar">
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="button" class="admin-btn admin-btn-primary" @click="addPrize">
           {{ t('button.add') }}
         </button>
-        <span class="text-sm text-base-content/60">{{ t('admin.itemCount', { count: prizeList.length }) }}</span>
+        <span class="text-xs text-zinc-500">{{ t('admin.itemCount', { count: prizeList.length }) }}</span>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <button
-          type="button" class="btn btn-warning btn-outline btn-sm"
+          type="button" class="admin-btn admin-btn-secondary"
           @click="confirmDialog?.open(t('dialog.resetPrizes'), resetDefault, { title: t('button.resetDefault'), variant: 'warning' })"
         >
           {{ t('button.resetDefault') }}
         </button>
         <button
-          type="button" class="btn btn-error btn-outline btn-sm" :disabled="prizeList.length === 0"
+          type="button" class="admin-btn admin-btn-danger" :disabled="prizeList.length === 0"
           @click="confirmDialog?.open(t('dialog.deletePrizes', { count: prizeList.length }), delAll, { title: t('button.allDelete'), confirmText: t('button.allDelete'), variant: 'error' })"
         >
           {{ t('button.allDelete') }}
@@ -228,7 +228,7 @@ async function delAll() {
       <p class="m-0">
         {{ t('table.noneData') }}
       </p>
-      <button type="button" class="btn btn-primary btn-sm mt-2" @click="addPrize">
+      <button type="button" class="admin-btn admin-btn-primary mt-2" @click="addPrize">
         {{ t('button.add') }}
       </button>
     </div>
@@ -236,45 +236,45 @@ async function delAll() {
     <ul v-else class="m-0 grid gap-4 p-0">
       <li
         v-for="(item, index) in prizeList" :key="item.id" class="config-section transition-colors"
-        :class="String(currentPrize.id) === String(item.id) ? 'border-primary/60 ring-1 ring-primary/20' : ''"
+        :class="String(currentPrize.id) === String(item.id) ? '!border-zinc-900' : ''"
       >
         <header class="config-section-header">
           <div class="flex min-w-0 items-center gap-2.5">
-            <div class="join shrink-0">
+            <div class="flex shrink-0 items-center gap-1">
               <button
                 type="button"
-                class="btn btn-ghost btn-xs join-item" :disabled="index === 0"
+                class="admin-btn-icon" :disabled="index === 0"
                 :aria-label="t('tooltip.moveUp')" :title="t('tooltip.moveUp')" @click="sort(item, 1)"
               >
-                <svg-icon name="up" class="h-4 w-4" />
+                <svg-icon name="up" size="14px" class="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
-                class="btn btn-ghost btn-xs join-item" :disabled="index === prizeList.length - 1"
+                class="admin-btn-icon" :disabled="index === prizeList.length - 1"
                 :aria-label="t('tooltip.moveDown')" :title="t('tooltip.moveDown')" @click="sort(item, 0)"
               >
-                <svg-icon name="down" class="h-4 w-4" />
+                <svg-icon name="down" size="14px" class="h-3.5 w-3.5" />
               </button>
             </div>
-            <div class="h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-base-content/10 bg-base-200">
+            <div class="h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
               <ImageSync v-if="item.picture.url" :img-item="item.picture" class="h-full w-full !rounded-none object-cover" />
               <img v-else :src="defaultPrizeImage" alt="" class="h-full w-full object-cover">
             </div>
-            <span class="badge badge-ghost badge-sm shrink-0">{{ t('admin.prizeOrder', { order: index + 1 }) }}</span>
-            <strong class="truncate text-base">{{ item.name || t('data.prizeName') }}</strong>
-            <span v-if="String(currentPrize.id) === String(item.id)" class="badge badge-primary badge-sm whitespace-nowrap">
+            <span class="text-xs font-medium text-zinc-400 tabular-nums">#{{ index + 1 }}</span>
+            <strong class="truncate text-[15px] font-semibold text-zinc-900">{{ item.name || t('data.prizeName') }}</strong>
+            <span v-if="String(currentPrize.id) === String(item.id)" class="rounded bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-white whitespace-nowrap">
               {{ t('admin.current') }}
             </span>
-            <span v-else-if="item.isUsed" class="badge badge-success badge-outline badge-sm whitespace-nowrap">
+            <span v-else-if="item.isUsed" class="rounded bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 whitespace-nowrap">
               {{ t('admin.prizeUi.done') }}
             </span>
           </div>
-          <button type="button" class="btn btn-error btn-ghost btn-xs" @click="confirmDelItem(item)">
+          <button type="button" class="admin-btn admin-btn-danger admin-btn-sm shrink-0" @click="confirmDelItem(item)">
             {{ t('button.delete') }}
           </button>
         </header>
 
-        <div class="config-section-body space-y-4">
+        <div class="config-section-body space-y-5">
           <div class="config-form-grid">
             <label class="config-field">
               <span class="label"><span class="label-text">{{ t('table.prizeName') }}</span></span>
@@ -288,10 +288,10 @@ async function delAll() {
                 :placeholder="t('placeHolder.winnerCount')" class="input input-bordered w-full" :aria-invalid="!!countErrors[String(item.id)]"
                 @change="changePrizePerson(item, $event)"
               >
-              <span v-if="countErrors[String(item.id)]" role="alert" class="mt-1 text-xs text-error">{{ countErrors[String(item.id)] }}</span>
-              <span class="mt-2 flex items-center gap-3 text-xs text-base-content/65">
-                <progress class="progress progress-primary h-1.5 flex-1" :value="item.isUsedCount" :max="item.count" />
-                <span class="tabular-nums font-medium">{{ item.isUsedCount }} / {{ item.count }}</span>
+              <span v-if="countErrors[String(item.id)]" role="alert" class="mt-1 text-xs text-red-600">{{ countErrors[String(item.id)] }}</span>
+              <span class="mt-2 flex items-center gap-3 text-xs text-zinc-500">
+                <progress class="progress h-1.5 flex-1" :value="item.isUsedCount" :max="item.count" />
+                <span class="tabular-nums font-medium text-zinc-700">{{ item.isUsedCount }} / {{ item.count }}</span>
               </span>
             </label>
 
@@ -305,43 +305,50 @@ async function delAll() {
             </label>
           </div>
 
-          <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <label class="config-toggle-card">
+          <div class="border-t border-zinc-100 pt-2">
+            <label class="config-toggle-row">
               <span class="min-w-0">
-                <span class="block text-sm font-medium text-base-content">{{ t('table.fullParticipation') }}</span>
-                <span class="mt-0.5 block text-xs leading-5 text-base-content/60">
+                <span class="block text-sm font-medium text-zinc-900">{{ t('table.fullParticipation') }}</span>
+                <span class="mt-0.5 block text-xs leading-5 text-zinc-500">
                   {{ item.isAll ? t('admin.prizeUi.isAllOnHint') : t('admin.prizeUi.isAllOffHint') }}
                 </span>
               </span>
-              <input type="checkbox" :checked="item.isAll" class="toggle toggle-primary shrink-0" @change="item.isAll = !item.isAll">
+              <input type="checkbox" :checked="item.isAll" class="toggle shrink-0" @change="item.isAll = !item.isAll">
             </label>
 
-            <label class="config-toggle-card">
+            <label class="config-toggle-row">
               <span class="min-w-0">
-                <span class="block text-sm font-medium text-base-content">{{ t('table.isDone') }}</span>
-                <span class="mt-0.5 block text-xs leading-5 text-base-content/60">
+                <span class="block text-sm font-medium text-zinc-900">{{ t('table.isDone') }}</span>
+                <span class="mt-0.5 block text-xs leading-5 text-zinc-500">
                   {{ t('admin.prizeUi.isDoneHint') }}
                 </span>
               </span>
-              <input type="checkbox" :checked="item.isUsed" class="toggle toggle-secondary shrink-0" @change="confirmTogglePrizeStatus(item, $event)">
+              <input type="checkbox" :checked="item.isUsed" class="toggle shrink-0" @change="confirmTogglePrizeStatus(item, $event)">
             </label>
           </div>
 
-          <div v-if="item.separateCount" class="config-field">
-            <span class="label"><span class="label-text">{{ t('table.onceNumber') }}</span></span>
-            <button
-              type="button"
-              class="btn min-h-10 h-auto justify-start border-base-content/15 bg-base-100 px-3.5 py-2 font-normal hover:border-primary/40 hover:bg-base-200/40"
-              @click="selectPrize(item)"
-            >
-              <span v-if="item.separateCount.countList.length" class="flex flex-wrap gap-2">
-                <span v-for="(se, batchIdx) in item.separateCount.countList" :key="se.id" class="badge badge-outline gap-1 whitespace-nowrap py-2.5 text-xs">
-                  {{ t('admin.prizeUi.batchItem', { index: batchIdx + 1, count: se.count, used: se.isUsedCount }) }}
-                </span>
+          <div v-if="item.separateCount" class="border-t border-zinc-100 pt-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0">
+                <span class="block text-[13px] font-medium text-zinc-800">{{ t('table.onceNumber') }}</span>
+                <span class="mt-0.5 block text-xs leading-5 text-zinc-500">{{ t('admin.prizeUi.batchHint') }}</span>
+              </div>
+              <button
+                type="button"
+                class="admin-btn admin-btn-secondary admin-btn-sm shrink-0"
+                @click="selectPrize(item)"
+              >
+                {{ t('button.setting') }}
+              </button>
+            </div>
+            <div v-if="item.separateCount.countList.length" class="mt-2.5 flex flex-wrap gap-1.5">
+              <span v-for="(se, batchIdx) in item.separateCount.countList" :key="se.id" class="rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs text-zinc-700 tabular-nums">
+                {{ t('admin.prizeUi.batchItem', { index: batchIdx + 1, count: se.count, used: se.isUsedCount }) }}
               </span>
-              <span v-else class="text-sm text-base-content/70">{{ t('admin.prizeUi.batchDefault') }} · {{ t('button.setting') }}</span>
-            </button>
-            <span class="config-hint">{{ t('admin.prizeUi.batchHint') }}</span>
+            </div>
+            <p v-else class="mt-2 mb-0 text-xs text-zinc-400">
+              {{ t('admin.prizeUi.batchDefault') }}
+            </p>
           </div>
         </div>
       </li>

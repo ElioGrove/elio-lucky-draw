@@ -107,12 +107,12 @@ onUnmounted(() => document.removeEventListener('keydown', handleEscape))
         </div>
       </div>
 
-      <div v-else class="space-y-3 rounded-lg border border-base-content/10 bg-base-200/40 p-4">
+      <div v-else class="space-y-3 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
         <label class="flex flex-wrap items-center gap-2 text-sm">
           <span>{{ t('admin.batchBoundary') }}</span>
           <input v-model="boundaryInput" type="number" min="1" :max="props.totalNumber - 1" step="1" class="input input-bordered input-sm w-28">
           <button
-            type="button" class="btn btn-secondary btn-outline btn-sm"
+            type="button" class="admin-btn admin-btn-secondary"
             :disabled="!Number.isSafeInteger(boundaryInput) || boundaryInput < 1 || boundaryInput >= props.totalNumber"
             @click="editScale(boundaryInput)"
           >
@@ -121,24 +121,24 @@ onUnmounted(() => document.removeEventListener('keydown', handleEscape))
         </label>
       </div>
 
-      <div class="mt-4 rounded-lg bg-base-200/50 p-3 text-sm">
-        <p class="m-0 font-medium text-base-content">
+      <div class="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-sm">
+        <p class="m-0 font-medium text-zinc-900">
           {{ t('admin.batchSummary', { count: previewBatches.length, total: props.totalNumber }) }}
         </p>
-        <p class="mt-1 mb-0 break-words text-xs text-base-content/70 tabular-nums">
+        <p class="mt-1 mb-0 break-words text-xs text-zinc-500 tabular-nums">
           {{ previewBatches.slice(0, 100).join(' + ') }}{{ previewBatches.length > 100 ? ' …' : '' }}
         </p>
       </div>
 
-      <p v-if="hasOversizedBatch" role="status" class="mt-3 mb-0 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-5 text-warning-content">
+      <p v-if="hasOversizedBatch" role="status" class="config-notice config-notice-warn mt-3 mb-0 text-xs">
         {{ t('admin.prizeUi.batchOverLimit') }}
       </p>
 
       <div class="modal-action mt-5 flex flex-row-reverse justify-start gap-2">
-        <button type="button" class="btn btn-primary btn-sm" @click="submitBatches">
+        <button type="button" class="admin-btn admin-btn-primary" @click="submitBatches">
           {{ t('button.confirm') }}
         </button>
-        <button type="button" class="btn btn-ghost btn-sm" @click="cancelDialog">
+        <button type="button" class="admin-btn admin-btn-secondary" @click="cancelDialog">
           {{ t('button.cancel') }}
         </button>
       </div>

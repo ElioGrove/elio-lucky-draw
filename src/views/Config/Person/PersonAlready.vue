@@ -103,7 +103,7 @@ const tableColumnsList = computed(() => [
     actions: [
       {
         label: t('data.removePerson'),
-        type: 'btn-warning btn-outline',
+        type: 'admin-btn-danger',
         onClick: (row: IPersonConfig) => {
           handleMoveNotPerson(row)
         },
@@ -115,20 +115,20 @@ const tableColumnsList = computed(() => [
 
 <template>
   <div class="config-page">
-    <div class="config-toolbar justify-between">
+    <div class="config-toolbar">
       <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          class="btn btn-primary btn-sm"
+          class="admin-btn admin-btn-primary"
           :disabled="alreadyPersonList.length === 0"
           @click="exportWinners"
         >
           {{ t('button.exportWinners') }}
         </button>
       </div>
-      <div class="rounded-lg bg-base-100 px-3 py-1.5 text-sm shadow-sm">
-        <span class="text-base-content/60">{{ t('admin.stats.wonPeople') }}</span>
-        <strong class="ml-2 tabular-nums text-success">{{ alreadyPersonList.length }}</strong>
+      <div class="text-sm text-zinc-500">
+        {{ t('admin.stats.wonPeople') }}
+        <strong class="ml-1.5 font-semibold tabular-nums text-zinc-900">{{ alreadyPersonList.length }}</strong>
       </div>
     </div>
 
@@ -149,7 +149,7 @@ const tableColumnsList = computed(() => [
             v-model="searchQuery" type="search" :placeholder="t('admin.search.winnerPlaceholder')"
             class="input input-bordered input-sm w-full sm:w-64"
           >
-          <button v-if="hasActiveFilter" type="button" class="btn btn-ghost btn-xs whitespace-nowrap" @click="clearFilters">
+          <button v-if="hasActiveFilter" type="button" class="admin-btn admin-btn-ghost admin-btn-sm" @click="clearFilters">
             {{ t('admin.search.clearFilter') }}
           </button>
         </div>
@@ -159,7 +159,7 @@ const tableColumnsList = computed(() => [
         <p class="m-0 max-w-md leading-6">
           {{ t('admin.mediaUi.winnerEmptyHint') }}
         </p>
-        <button type="button" class="btn btn-primary btn-sm mt-2" @click="router.push('/home')">
+        <button type="button" class="admin-btn admin-btn-primary mt-2" @click="router.push('/home')">
           {{ t('admin.readiness.goDraw') }}
         </button>
       </div>
@@ -167,7 +167,7 @@ const tableColumnsList = computed(() => [
         <p class="m-0">
           {{ t('admin.search.noMatch') }}
         </p>
-        <button type="button" class="btn btn-ghost btn-sm" @click="clearFilters">
+        <button type="button" class="admin-btn admin-btn-secondary admin-btn-sm" @click="clearFilters">
           {{ t('admin.search.clearFilter') }}
         </button>
       </div>

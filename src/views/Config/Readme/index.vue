@@ -49,14 +49,14 @@ onMounted(() => {
           {{ t('admin.readmeUi.quickStartTitle') }}
         </h2>
       </header>
-      <div class="config-section-body grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="grid grid-cols-1 divide-y divide-zinc-100 sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
         <button
           v-for="step in quickSteps" :key="step.path" type="button"
-          class="flex flex-col items-start rounded-xl border border-base-content/10 bg-base-200/35 p-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+          class="flex flex-col items-start p-4 text-left transition-colors hover:bg-zinc-50"
           @click="router.push(step.path)"
         >
-          <strong class="text-sm font-semibold text-base-content">{{ t(step.titleKey) }}</strong>
-          <span class="mt-1.5 text-xs leading-5 text-base-content/70">{{ t(step.descKey) }}</span>
+          <strong class="text-sm font-medium text-zinc-900">{{ t(step.titleKey) }}</strong>
+          <span class="mt-1.5 text-xs leading-5 text-zinc-500">{{ t(step.descKey) }}</span>
         </button>
       </div>
     </section>

@@ -62,7 +62,7 @@ const isShowAvatarValue = ref(Boolean(isShowAvatar.value))
 const patternColorValue = ref(structuredClone(patternColor.value))
 const themeList = ref(Object.keys(daisyuiThemes))
 const daisyuiThemeList = ref<ThemeDaType>(daisyuiThemes)
-const backgroundImageValue = ref(backgroundImage.value)
+const backgroundImageId = ref(backgroundImage.value?.url ? String(backgroundImage.value.id ?? '') : '')
 const formData = ref({
   rowCount: rowCountValue,
 })
@@ -178,8 +178,14 @@ watch(isShowPrizeListValue, () => {
 watch(isShowAvatarValue, (val) => {
   globalConfig.setIsShowAvatar(val)
 })
-watch(backgroundImageValue, (val) => {
-  globalConfig.setBackground(val)
+watch(backgroundImageId, (id) => {
+  if (!id) {
+    globalConfig.setBackground({})
+    return
+  }
+  const matched = imageList.value.find(item => String(item.id) === id)
+  if (matched)
+    globalConfig.setBackground(matched)
 })
 watch(languageValue, (val) => {
   globalConfig.setLanguage(val)
@@ -223,8 +229,11 @@ onUnmounted(() => clearTimeout(layoutToastTimer))
 
         <label class="config-field md:col-span-2">
           <span class="label"><span class="label-text">{{ t('table.backgroundImage') }}</span></span>
-          <select v-model="backgroundImageValue" class="select select-bordered w-full">
-            <option v-for="item in [{ name: t('admin.none'), url: '', id: '' }, ...imageList]" :key="item.id" :value="item">
+          <select v-model="backgroundImageId" class="select select-bordered w-full">
+            <option value="">
+              {{ t('admin.none') }}
+            </option>
+            <option v-for="item in imageList" :key="item.id" :value="String(item.id)">
               {{ formatMediaName(item.name) }}
             </option>
           </select>
@@ -235,13 +244,13 @@ onUnmounted(() => clearTimeout(layoutToastTimer))
           <span class="label"><span class="label-text">{{ t('admin.faceUi.columnLabel') }}</span></span>
           <div class="flex flex-wrap items-center gap-2.5">
             <input v-model="formData.rowCount" type="number" min="1" max="100" step="1" :aria-invalid="!!formErr.rowCount" class="input input-bordered w-36">
-            <button type="button" class="btn btn-primary btn-sm whitespace-nowrap" :disabled="isRowCountChange !== 1" @click.prevent="resetPersonLayout">
+            <button type="button" class="admin-btn admin-btn-secondary" :disabled="isRowCountChange !== 1" @click.prevent="resetPersonLayout">
               <span>{{ t('button.setLayout') }}</span>
               <span v-show="isRowCountChange === 2" class="loading loading-ring loading-xs" />
             </button>
-            <span v-if="layoutApplied" class="badge badge-success badge-sm">{{ t('admin.faceUi.layoutApplied') }}</span>
+            <span v-if="layoutApplied" class="text-xs font-medium text-emerald-700">{{ t('admin.faceUi.layoutApplied') }}</span>
           </div>
-          <span v-if="formErr.rowCount" role="alert" class="mt-1 text-xs text-error">{{ formErr.rowCount }}</span>
+          <span v-if="formErr.rowCount" role="alert" class="mt-1 text-xs text-red-600">{{ formErr.rowCount }}</span>
           <span v-else class="config-hint">{{ t('admin.faceUi.columnHint', { total: totalWallCards }) }}</span>
         </label>
       </div>
@@ -258,9 +267,9 @@ onUnmounted(() => clearTimeout(layoutToastTimer))
           </p>
         </div>
       </header>
-      <div class="config-section-body space-y-5">
-        <div class="rounded-xl border border-base-content/10 bg-neutral p-4 text-neutral-content">
-          <p class="m-0 mb-3 text-xs font-medium opacity-75">
+      <div class="config-section-body space-y-6">
+        <div class="rounded-lg bg-zinc-900 p-4 text-zinc-100">
+          <p class="m-0 mb-3 text-xs font-medium text-zinc-400">
             {{ t('admin.faceUi.previewTitle') }}
           </p>
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -306,44 +315,47 @@ onUnmounted(() => clearTimeout(layoutToastTimer))
           </div>
         </div>
 
-        <div class="config-form-grid">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div class="config-field">
             <span class="label"><span class="label-text">{{ t('table.cardColor') }}</span></span>
-            <div class="flex items-center gap-3 rounded-lg border border-base-content/15 px-3 py-2">
+            <div class="flex items-center gap-3 rounded-lg border border-zinc-200 px-3 py-2">
               <ColorPicker v-model="cardColorValue" v-model:pure-color="cardColorValue" />
-              <code class="text-xs text-base-content/75">{{ cardColorValue }}</code>
+              <code class="text-xs text-zinc-600">{{ cardColorValue }}</code>
             </div>
           </div>
           <div class="config-field">
             <span class="label"><span class="label-text">{{ t('table.winnerColor') }}</span></span>
-            <div class="flex items-center gap-3 rounded-lg border border-base-content/15 px-3 py-2">
+            <div class="flex items-center gap-3 rounded-lg border border-zinc-200 px-3 py-2">
               <ColorPicker v-model="luckyCardColorValue" v-model:pure-color="luckyCardColorValue" />
-              <code class="text-xs text-base-content/75">{{ luckyCardColorValue }}</code>
+              <code class="text-xs text-zinc-600">{{ luckyCardColorValue }}</code>
             </div>
           </div>
           <div class="config-field">
             <span class="label"><span class="label-text">{{ t('table.textColor') }}</span></span>
-            <div class="flex items-center gap-3 rounded-lg border border-base-content/15 px-3 py-2">
+            <div class="flex items-center gap-3 rounded-lg border border-zinc-200 px-3 py-2">
               <ColorPicker v-model="textColorValue" v-model:pure-color="textColorValue" />
-              <code class="text-xs text-base-content/75">{{ textColorValue }}</code>
+              <code class="text-xs text-zinc-600">{{ textColorValue }}</code>
             </div>
           </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 border-t border-zinc-100 pt-5 sm:grid-cols-3">
           <label class="config-field">
             <span class="label"><span class="label-text">{{ t('table.cardWidth') }} (px)</span></span>
             <input v-model="cardSizeValue.width" type="number" min="20" max="1000" step="1" :aria-invalid="!!formErr.cardWidth" class="input input-bordered w-full">
-            <span v-if="formErr.cardWidth" role="alert" class="mt-1 text-xs text-error">{{ formErr.cardWidth }}</span>
+            <span v-if="formErr.cardWidth" role="alert" class="mt-1 text-xs text-red-600">{{ formErr.cardWidth }}</span>
             <span v-else class="config-hint">{{ t('admin.faceUi.rangeHint', { min: 20, max: 1000 }) }}</span>
           </label>
           <label class="config-field">
             <span class="label"><span class="label-text">{{ t('table.cardHeight') }} (px)</span></span>
             <input v-model="cardSizeValue.height" type="number" min="20" max="1000" step="1" :aria-invalid="!!formErr.cardHeight" class="input input-bordered w-full">
-            <span v-if="formErr.cardHeight" role="alert" class="mt-1 text-xs text-error">{{ formErr.cardHeight }}</span>
+            <span v-if="formErr.cardHeight" role="alert" class="mt-1 text-xs text-red-600">{{ formErr.cardHeight }}</span>
             <span v-else class="config-hint">{{ t('admin.faceUi.rangeHint', { min: 20, max: 1000 }) }}</span>
           </label>
           <label class="config-field">
             <span class="label"><span class="label-text">{{ t('table.textSize') }} (px)</span></span>
             <input v-model="textSizeValue" type="number" min="8" max="200" step="1" :aria-invalid="!!formErr.textSize" class="input input-bordered w-full">
-            <span v-if="formErr.textSize" role="alert" class="mt-1 text-xs text-error">{{ formErr.textSize }}</span>
+            <span v-if="formErr.textSize" role="alert" class="mt-1 text-xs text-red-600">{{ formErr.textSize }}</span>
             <span v-else class="config-hint">{{ t('admin.faceUi.rangeHint', { min: 8, max: 200 }) }}</span>
           </label>
         </div>
@@ -352,7 +364,7 @@ onUnmounted(() => clearTimeout(layoutToastTimer))
 
     <section class="config-section">
       <header class="config-section-header">
-        <div>
+        <div class="min-w-0 flex-1">
           <h2 class="config-section-title">
             {{ t('admin.section.patternSettings') }}
           </h2>
@@ -360,24 +372,24 @@ onUnmounted(() => clearTimeout(layoutToastTimer))
             {{ t('admin.faceUi.patternHint', { count: patternList.length }) }}
           </p>
         </div>
-        <div class="flex flex-wrap gap-2">
-          <button type="button" class="btn btn-ghost btn-sm" @click.stop="clearPattern">
+        <div class="flex shrink-0 items-center gap-2">
+          <button type="button" class="admin-btn admin-btn-secondary" @click.stop="clearPattern">
             {{ t('button.clearPattern') }}
           </button>
-          <button type="button" class="btn btn-secondary btn-outline btn-sm" @click="resetPattern">
+          <button type="button" class="admin-btn admin-btn-secondary" @click="resetPattern">
             {{ t('button.DefaultPattern') }}
           </button>
         </div>
       </header>
-      <div class="config-section-body space-y-4">
+      <div class="config-section-body space-y-5">
         <div class="config-field max-w-xs">
           <span class="label"><span class="label-text">{{ t('table.highlightColor') }}</span></span>
-          <div class="flex items-center gap-3 rounded-lg border border-base-content/15 px-3 py-2">
+          <div class="flex items-center gap-3 rounded-lg border border-zinc-200 px-3 py-2">
             <ColorPicker v-model="patternColorValue" v-model:pure-color="patternColorValue" />
-            <code class="text-xs text-base-content/75">{{ patternColorValue }}</code>
+            <code class="text-xs text-zinc-600">{{ patternColorValue }}</code>
           </div>
         </div>
-        <div class="overflow-x-auto rounded-xl bg-base-200/50 p-3">
+        <div class="overflow-x-auto">
           <div class="w-max min-w-full">
             <PatternSetting
               :row-count="rowCount" :card-color="cardColor" :pattern-color="patternColor"
@@ -386,24 +398,24 @@ onUnmounted(() => clearTimeout(layoutToastTimer))
             />
           </div>
         </div>
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <label class="config-toggle-card">
+        <div class="border-t border-zinc-100 pt-2">
+          <label class="config-toggle-row">
             <span class="min-w-0">
-              <span class="block text-sm font-medium text-base-content">{{ t('table.alwaysDisplay') }}</span>
-              <span class="mt-0.5 block text-xs leading-5 text-base-content/60">{{ t('admin.faceUi.alwaysDisplayHint') }}</span>
+              <span class="block text-sm font-medium text-zinc-900">{{ t('table.alwaysDisplay') }}</span>
+              <span class="mt-0.5 block text-xs leading-5 text-zinc-500">{{ t('admin.faceUi.alwaysDisplayHint') }}</span>
             </span>
             <input
-              type="checkbox" :checked="isShowPrizeListValue" class="toggle toggle-primary shrink-0"
+              type="checkbox" :checked="isShowPrizeListValue" class="toggle shrink-0"
               @change="isShowPrizeListValue = !isShowPrizeListValue"
             >
           </label>
-          <label class="config-toggle-card">
+          <label class="config-toggle-row">
             <span class="min-w-0">
-              <span class="block text-sm font-medium text-base-content">{{ t('table.avatarDisplay') }}</span>
-              <span class="mt-0.5 block text-xs leading-5 text-base-content/60">{{ t('admin.faceUi.avatarDisplayHint') }}</span>
+              <span class="block text-sm font-medium text-zinc-900">{{ t('table.avatarDisplay') }}</span>
+              <span class="mt-0.5 block text-xs leading-5 text-zinc-500">{{ t('admin.faceUi.avatarDisplayHint') }}</span>
             </span>
             <input
-              type="checkbox" :checked="isShowAvatarValue" class="toggle toggle-primary shrink-0"
+              type="checkbox" :checked="isShowAvatarValue" class="toggle shrink-0"
               @change="isShowAvatarValue = !isShowAvatarValue"
             >
           </label>
@@ -414,9 +426,9 @@ onUnmounted(() => clearTimeout(layoutToastTimer))
     <DataBackup />
 
     <section class="config-section-danger">
-      <header class="config-section-header border-error/20 bg-error/5">
+      <header class="config-section-header border-red-100">
         <div>
-          <h2 class="config-section-title text-error">
+          <h2 class="config-section-title text-red-700">
             {{ t('admin.faceUi.dangerTitle') }}
           </h2>
           <p class="config-section-subtitle">
@@ -425,10 +437,10 @@ onUnmounted(() => clearTimeout(layoutToastTimer))
         </div>
       </header>
       <div class="config-section-body flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p class="m-0 max-w-2xl text-sm leading-6 text-base-content/75">
+        <p class="m-0 max-w-2xl text-sm leading-6 text-zinc-600">
           {{ t('admin.faceUi.dangerResetHint') }}
         </p>
-        <button type="button" class="btn btn-error btn-outline btn-sm shrink-0 self-start sm:self-center" @click="confirmResetAll">
+        <button type="button" class="admin-btn admin-btn-danger shrink-0 self-start sm:self-center" @click="confirmResetAll">
           {{ t('button.resetAllData') }}
         </button>
       </div>

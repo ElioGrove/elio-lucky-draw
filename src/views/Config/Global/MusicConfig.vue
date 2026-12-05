@@ -163,37 +163,37 @@ onUnmounted(() => clearTimeout(toastTimer))
 <template>
   <div class="config-page">
     <div class="toast toast-top toast-end z-40">
-      <div v-if="audioUploadToast === 2" class="alert alert-error text-sm">
+      <div v-if="audioUploadToast === 2" class="config-notice config-notice-error shadow-md">
         <span>{{ t('error.uploadFail') }}</span>
       </div>
-      <div v-if="audioUploadToast === 1" class="alert alert-success text-sm">
+      <div v-if="audioUploadToast === 1" class="config-notice shadow-md">
         <span>{{ t('error.uploadSuccess') }}</span>
       </div>
-      <div v-if="audioUploadToast === 3" class="alert alert-error text-sm">
+      <div v-if="audioUploadToast === 3" class="config-notice config-notice-error shadow-md">
         <span>{{ t('error.notAudio') }}</span>
       </div>
-      <div v-if="audioUploadToast === 4" class="alert alert-error text-sm">
+      <div v-if="audioUploadToast === 4" class="config-notice config-notice-error shadow-md">
         <span>{{ t('error.fileTooLarge', { size: 50 }) }}</span>
       </div>
     </div>
 
-    <div class="config-toolbar justify-between">
-      <div class="flex flex-wrap items-center gap-2">
-        <label for="music-upload" class="btn btn-primary btn-sm cursor-pointer" :class="{ 'btn-disabled': busy }">
+    <div class="config-toolbar">
+      <div class="flex flex-wrap items-center gap-3">
+        <label for="music-upload" class="admin-btn admin-btn-primary" :class="{ 'is-disabled': busy }">
           {{ t('admin.addLocalMusic') }}
         </label>
         <input id="music-upload" type="file" class="hidden" :accept="limitType" :disabled="busy" @change="handleFileChange">
-        <span class="text-sm text-base-content/60">{{ t('admin.itemCount', { count: localMusicList.length }) }}</span>
+        <span class="text-xs text-zinc-500 tabular-nums">{{ t('admin.itemCount', { count: localMusicList.length }) }}</span>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <button
-          type="button" class="btn btn-warning btn-outline btn-sm" :disabled="busy"
+          type="button" class="admin-btn admin-btn-secondary" :disabled="busy"
           @click="confirmDialog?.open(t('dialog.resetMusic'), resetMusic, { title: t('button.reset'), variant: 'warning' })"
         >
           {{ t('button.reset') }}
         </button>
         <button
-          type="button" class="btn btn-error btn-outline btn-sm" :disabled="busy || localMusicList.length === 0"
+          type="button" class="admin-btn admin-btn-danger" :disabled="busy || localMusicList.length === 0"
           @click="confirmDialog?.open(t('dialog.deleteMusic', { count: localMusicList.length }), deleteAll, { title: t('button.allDelete'), confirmText: t('button.allDelete'), variant: 'error' })"
         >
           {{ t('button.allDelete') }}
@@ -201,77 +201,74 @@ onUnmounted(() => clearTimeout(toastTimer))
       </div>
     </div>
 
-    <div class="rounded-xl border border-base-content/10 bg-base-200/40 p-4">
-      <div class="flex flex-wrap items-center gap-3">
-        <label for="music-volume" class="text-sm font-medium">{{ t('admin.musicVolume') }}</label>
-        <button
-          type="button" class="btn btn-ghost btn-square btn-sm"
-          :aria-label="muted ? t('button.unmute') : t('button.mute')" :title="muted ? t('button.unmute') : t('button.mute')"
-          :aria-pressed="muted" @click="toggleMute"
-        >
-          <svg aria-hidden="true" class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M11 5 6 9H3v6h3l5 4V5Z" />
-            <path v-if="muted" d="m17 9 5 6m0-6-5 6" />
-            <path v-else d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13" />
-          </svg>
-        </button>
-        <input
-          id="music-volume" type="range" min="0" max="100" step="1" :value="musicVolume"
-          class="range range-primary range-xs w-40 sm:w-52" :aria-valuetext="`${musicVolume}%`" @input="changeVolume"
-        >
-        <output for="music-volume" class="min-w-10 text-sm font-medium tabular-nums">{{ musicVolume }}%</output>
-        <span v-if="muted" class="badge badge-warning badge-sm">{{ t('admin.mutedLabel') }}</span>
+    <section class="config-section">
+      <div class="config-section-body">
+        <div class="flex flex-wrap items-center gap-3">
+          <label for="music-volume" class="text-sm font-medium text-zinc-800">{{ t('admin.musicVolume') }}</label>
+          <button
+            type="button" class="admin-btn-icon"
+            :aria-label="muted ? t('button.unmute') : t('button.mute')" :title="muted ? t('button.unmute') : t('button.mute')"
+            :aria-pressed="muted" @click="toggleMute"
+          >
+            <svg aria-hidden="true" class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+              <path v-if="muted" d="m17 9 5 6m0-6-5 6" />
+              <path v-else d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13" />
+            </svg>
+          </button>
+          <input
+            id="music-volume" type="range" min="0" max="100" step="1" :value="musicVolume"
+            class="h-1.5 w-40 cursor-pointer accent-zinc-900 sm:w-56" :aria-valuetext="`${musicVolume}%`" @input="changeVolume"
+          >
+          <output for="music-volume" class="min-w-10 text-sm font-medium tabular-nums text-zinc-800">{{ musicVolume }}%</output>
+          <span v-if="muted" class="rounded bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600">{{ t('admin.mutedLabel') }}</span>
+        </div>
+        <p class="mb-0 mt-3 text-xs leading-5 text-zinc-500">
+          {{ t('admin.mediaUi.musicHint') }} {{ t('admin.musicResetHint') }}
+        </p>
       </div>
-      <p class="mb-0 mt-3 text-xs leading-5 text-base-content/60">
-        {{ t('admin.mediaUi.musicHint') }} {{ t('admin.musicResetHint') }}
-      </p>
-    </div>
+    </section>
 
-    <p v-if="storageError" role="alert" class="alert alert-error text-sm">
+    <p v-if="storageError" role="alert" class="config-notice config-notice-error m-0">
       {{ storageError }}
     </p>
 
     <section class="config-section">
-      <header class="config-section-header">
-        <h2 class="config-section-title">
-          {{ t('admin.section.list') }}
-        </h2>
-      </header>
       <div v-if="localMusicList.length === 0" class="config-empty">
         <p class="m-0">
           {{ t('table.noneData') }}
         </p>
-        <button type="button" class="btn btn-warning btn-outline btn-sm mt-2" :disabled="busy" @click="confirmDialog?.open(t('dialog.resetMusic'), resetMusic, { title: t('button.reset'), variant: 'warning' })">
+        <button type="button" class="admin-btn admin-btn-secondary mt-2" :disabled="busy" @click="confirmDialog?.open(t('dialog.resetMusic'), resetMusic, { title: t('button.reset'), variant: 'warning' })">
           {{ t('button.reset') }}
         </button>
       </div>
       <ul v-else class="m-0 p-0">
         <li
           v-for="item in localMusicList" :key="item.id" class="config-list-row transition-colors"
-          :class="isTrackPlaying(item) ? 'bg-primary/5' : ''"
+          :class="isTrackPlaying(item) ? 'bg-zinc-50' : ''"
         >
           <div class="min-w-0">
             <div class="flex items-center gap-2">
-              <p class="m-0 truncate text-sm font-medium" :title="formatTrackName(item.name)">
+              <p class="m-0 truncate text-sm font-medium text-zinc-900" :title="formatTrackName(item.name)">
                 {{ formatTrackName(item.name) }}
               </p>
-              <span v-if="isTrackPlaying(item)" class="badge badge-primary badge-xs shrink-0">
+              <span v-if="isTrackPlaying(item)" class="rounded bg-zinc-900 px-1.5 py-0.5 text-[11px] font-medium text-white shrink-0">
                 {{ t('admin.playing') }}
               </span>
             </div>
-            <p class="mb-0 mt-1 text-xs text-base-content/55">
+            <p class="mb-0 mt-0.5 text-xs text-zinc-500">
               {{ item.url === 'Storage' ? t('admin.localFile') : isBundledMusic(item.url, item) ? t('admin.bundledAudio') : t('admin.remoteFile') }}
             </p>
           </div>
           <div class="flex shrink-0 gap-2 self-end sm:self-auto">
             <button
-              type="button" class="btn btn-xs"
-              :class="isTrackPlaying(item) ? 'btn-primary' : 'btn-primary btn-outline'"
+              type="button" class="admin-btn admin-btn-sm"
+              :class="isTrackPlaying(item) ? 'admin-btn-primary' : 'admin-btn-secondary'"
               @click="togglePlay(item)"
             >
               {{ isTrackPlaying(item) ? t('button.pause') : t('button.play') }}
             </button>
-            <button type="button" class="btn btn-error btn-outline btn-xs" :disabled="busy" @click="confirmDeleteMusic(item)">
+            <button type="button" class="admin-btn admin-btn-danger admin-btn-sm" :disabled="busy" @click="confirmDeleteMusic(item)">
               {{ t('button.delete') }}
             </button>
           </div>

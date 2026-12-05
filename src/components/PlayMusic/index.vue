@@ -176,16 +176,16 @@ watch(currentMusic, (val) => {
     </div>
   </div>
   <div
-    :data-theme="isConfigRoute ? 'light' : undefined" class="fixed z-30 flex gap-2"
-    :class="isConfigRoute ? 'bottom-20 right-4 flex-row rounded-xl border border-base-content/10 bg-base-100/90 p-1 shadow-lg md:bottom-auto md:top-5' : 'bottom-1/2 right-0 flex-col'"
+    :data-theme="isConfigRoute ? 'light' : undefined" class="fixed z-30 flex gap-1.5"
+    :class="isConfigRoute ? 'config-floating-bar bottom-20 right-4 flex-row rounded-xl border border-zinc-200 bg-white/95 p-1.5 shadow-sm backdrop-blur md:bottom-auto md:top-5' : 'bottom-1/2 right-0 flex-col'"
   >
-    <div v-if="isConfigRoute" class="tooltip tooltip-top" :data-tip="t('tooltip.toHome')">
+    <div v-if="isConfigRoute" class="tooltip tooltip-bottom" :data-tip="t('tooltip.toHome')">
       <button
-        type="button" class="btn btn-square btn-sm rounded-lg bg-base-100"
+        type="button" class="admin-btn-icon !h-8 !w-8 !rounded-lg !border-transparent hover:!bg-zinc-100"
         :aria-label="t('tooltip.toHome')"
         @click="enterHome"
       >
-        <svg-icon name="home" />
+        <svg-icon name="home" size="18px" />
       </button>
     </div>
     <div v-else class="tooltip tooltip-left" :data-tip="t('tooltip.settingConfiguration')">
@@ -198,27 +198,29 @@ watch(currentMusic, (val) => {
       </button>
     </div>
 
-    <div class="tooltip" :class="isConfigRoute ? 'tooltip-top' : 'tooltip-left'" :data-tip="currentMusic.item ? `${currentMusic.item.name}\n\r ${t('tooltip.nextSong')}` : t('tooltip.noSongPlay')">
+    <div class="tooltip" :class="isConfigRoute ? 'tooltip-bottom' : 'tooltip-left'" :data-tip="currentMusic.item ? `${currentMusic.item.name}\n\r ${t('tooltip.nextSong')}` : t('tooltip.noSongPlay')">
       <button
-        type="button" class="btn btn-square btn-sm bg-base-100" :class="isConfigRoute ? 'rounded-lg' : 'rounded-r-none border-r-0 shadow-md'"
+        type="button"
+        :class="isConfigRoute ? 'admin-btn-icon !h-8 !w-8 !rounded-lg !border-transparent hover:!bg-zinc-100' : 'btn btn-square btn-sm bg-base-100 rounded-r-none border-r-0 shadow-md'"
         :aria-label="currentMusic.paused ? t('button.play') : t('button.pause')" :aria-busy="loading"
         @click="playMusic(currentMusic.item)" @click.right.prevent="nextPlay"
       >
         <span v-if="loading" class="loading loading-spinner loading-xs" />
-        <svg-icon v-else :name="currentMusic.paused ? 'play' : 'pause'" />
+        <svg-icon v-else :name="currentMusic.paused ? 'play' : 'pause'" :size="isConfigRoute ? '18px' : '24px'" />
       </button>
     </div>
 
-    <div class="tooltip" :class="isConfigRoute ? 'tooltip-top' : 'tooltip-left'" :data-tip="isFullscreen ? t('tooltip.exitFullscreen') : t('tooltip.fullscreen')">
+    <div class="tooltip" :class="isConfigRoute ? 'tooltip-bottom' : 'tooltip-left'" :data-tip="isFullscreen ? t('tooltip.exitFullscreen') : t('tooltip.fullscreen')">
       <button
-        type="button" class="btn btn-square btn-sm bg-base-100" :class="isConfigRoute ? 'rounded-lg' : 'rounded-r-none border-r-0 shadow-md'"
+        type="button"
+        :class="isConfigRoute ? 'admin-btn-icon !h-8 !w-8 !rounded-lg !border-transparent hover:!bg-zinc-100' : 'btn btn-square btn-sm bg-base-100 rounded-r-none border-r-0 shadow-md'"
         :aria-label="isFullscreen ? t('tooltip.exitFullscreen') : t('tooltip.fullscreen')"
         @click="toggleFullscreen"
       >
-        <svg v-if="!isFullscreen" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg v-if="!isFullscreen" xmlns="http://www.w3.org/2000/svg" :class="isConfigRoute ? 'w-4 h-4' : 'w-5 h-5'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
         </svg>
-        <svg v-else xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg v-else xmlns="http://www.w3.org/2000/svg" :class="isConfigRoute ? 'w-4 h-4' : 'w-5 h-5'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" />
         </svg>
       </button>

@@ -56,7 +56,7 @@ export default {
     musicVolume: 'Volume',
     addLocalMusic: 'Add music',
     musicLocalHint: 'Added music stays in this browser.',
-    musicResetHint: 'After clearing the playlist, Reset restores the 11 built-in tracks. Reset also removes music you added.',
+    musicResetHint: 'After clearing the playlist, click Restore Defaults to restore the 11 built-in tracks (uploaded music will also be removed).',
     backup: 'Backup and restore',
     backupDescription: 'Backups include people, winning history, prizes, appearance and uploaded images and music. Restoring replaces the current event and downloads a copy first. Maximum backup size: 200 MB.',
     exportBackup: 'Export full backup',

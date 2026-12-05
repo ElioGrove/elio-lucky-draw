@@ -114,46 +114,50 @@ function handleMobileNavigation(event: Event) {
 </script>
 
 <template>
-  <div data-theme="light" class="config-shell flex min-h-full flex-col bg-base-200/80 text-base-content">
+  <div data-theme="light" class="config-shell flex min-h-full flex-col bg-[#f7f7f8] text-zinc-900">
     <div class="flex flex-1 items-stretch">
       <aside
-        class="sticky top-0 hidden h-[100dvh] w-64 shrink-0 flex-col border-r border-base-content/10 bg-base-100 md:flex"
+        class="sticky top-0 hidden h-[100dvh] w-60 shrink-0 flex-col border-r border-zinc-200 bg-white md:flex"
         :aria-label="t('admin.navigation')"
       >
         <button
-          class="flex h-20 appearance-none items-center gap-3 border-x-0 border-t-0 border-b border-base-content/10 bg-transparent px-5 text-left text-inherit transition-colors hover:bg-base-200/60"
+          class="flex h-[72px] items-center gap-3 border-b border-zinc-100 px-5 text-left text-zinc-900 transition-colors hover:bg-zinc-50"
           type="button"
           @click="skip('/home')"
         >
-          <img :src="faviconUrl" alt="" class="h-9 w-9 shrink-0">
+          <img :src="faviconUrl" alt="" class="h-8 w-8 shrink-0">
           <span class="min-w-0">
-            <strong class="block truncate text-base leading-tight">Luck</strong>
-            <span class="block truncate text-xs text-base-content/60">{{ t('admin.backHome') }}</span>
+            <strong class="block truncate text-[15px] font-semibold leading-tight">Luck</strong>
+            <span class="block truncate text-xs text-zinc-500">{{ t('admin.backHome') }}</span>
           </span>
         </button>
 
-        <nav class="flex-1 space-y-4 overflow-y-auto px-3 py-4">
+        <nav class="flex-1 space-y-5 overflow-y-auto px-3 py-4">
           <div v-for="group in navGroups" :key="group.key">
-            <p class="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-base-content/45 uppercase">
+            <p class="m-0 mb-1.5 px-2.5 text-[11px] font-medium text-zinc-400">
               {{ t(group.key) }}
             </p>
-            <ul class="menu w-full gap-0.5 p-0">
+            <ul class="m-0 flex flex-col gap-0.5 p-0">
               <li v-for="item in group.items" :key="item.name">
                 <button
                   type="button"
-                  class="flex min-h-10 w-full appearance-none items-center justify-between gap-2 rounded-lg border-0 bg-transparent px-3 text-sm text-inherit"
-                  :class="item.name === route.name ? 'active font-semibold' : ''"
+                  class="flex h-9 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-[13px] transition-colors"
+                  :class="item.name === route.name
+                    ? 'bg-zinc-900 font-medium text-white'
+                    : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'"
                   :aria-current="item.name === route.name ? 'page' : undefined"
                   @click="skip(item.path)"
                 >
                   <span class="flex min-w-0 items-center gap-2.5">
-                    <svg-icon v-if="item.icon" :name="item.icon" class="h-4 w-4 shrink-0" />
+                    <svg-icon v-if="item.icon" :name="item.icon" size="16px" class="h-4 w-4 shrink-0" />
                     <span class="truncate">{{ t(item.titleKey) }}</span>
                   </span>
                   <span
                     v-if="item.badge !== undefined"
-                    class="badge badge-sm shrink-0 tabular-nums"
-                    :class="item.badgeWarn ? 'badge-warning' : item.name === route.name ? 'badge-neutral' : 'badge-ghost'"
+                    class="text-xs tabular-nums"
+                    :class="item.name === route.name
+                      ? 'text-zinc-300'
+                      : item.badgeWarn ? 'font-medium text-amber-700' : 'text-zinc-400'"
                   >
                     {{ item.badge }}
                   </span>
@@ -163,36 +167,27 @@ function handleMobileNavigation(event: Event) {
           </div>
         </nav>
 
-        <div class="border-t border-base-content/10 bg-base-200/35 p-3">
+        <div class="border-t border-zinc-100 p-3">
           <button
+            v-if="readiness.status !== 'ready'"
             type="button"
-            class="mb-2.5 flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-left text-xs leading-5 transition-colors"
-            :class="readiness.status === 'ready'
-              ? 'border-success/30 bg-success/10 text-success-content hover:bg-success/15'
-              : 'border-warning/40 bg-warning/10 text-warning-content hover:bg-warning/15'"
+            class="mb-2.5 block w-full rounded-lg px-2.5 py-1.5 text-left text-xs leading-5 text-amber-800 transition-colors hover:bg-amber-50"
             @click="skip(readiness.target)"
           >
-            <span
-              class="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-              :class="readiness.status === 'ready' ? 'bg-success' : 'bg-warning'"
-            />
-            <span class="min-w-0">
-              <strong class="block font-semibold">{{ t('admin.readiness.title') }}</strong>
-              <span class="block opacity-85">{{ readiness.label }}</span>
-            </span>
+            {{ readiness.label }} →
           </button>
-          <button type="button" class="btn btn-primary btn-sm w-full" @click="skip('/home')">
+          <button type="button" class="admin-btn admin-btn-primary w-full" @click="skip('/home')">
             {{ t('admin.readiness.goDraw') }}
           </button>
         </div>
       </aside>
 
       <div class="flex min-w-0 flex-1 flex-col">
-        <header class="border-b border-base-content/10 bg-base-100 px-4 sm:px-6 md:min-h-20 lg:px-8">
-          <div class="config-frame py-3.5 md:pr-44">
-            <div class="mb-3 flex items-center gap-2 md:hidden">
+        <header class="border-b border-zinc-200 bg-white px-4 sm:px-6 lg:px-8">
+          <div class="config-frame py-4 md:pr-40">
+            <div class="mb-3 flex items-end gap-2 md:hidden">
               <label class="min-w-0 flex-1">
-                <span class="mb-1 block text-xs font-semibold text-base-content/60">{{ t('admin.navigation') }}</span>
+                <span class="mb-1 block text-xs font-medium text-zinc-500">{{ t('admin.navigation') }}</span>
                 <select class="select select-bordered select-sm w-full" :value="route.path" @change="handleMobileNavigation">
                   <optgroup v-for="group in navGroups" :key="group.key" :label="t(group.key)">
                     <option v-for="item in group.items" :key="item.name" :value="item.path">
@@ -201,29 +196,29 @@ function handleMobileNavigation(event: Event) {
                   </optgroup>
                 </select>
               </label>
-              <button type="button" class="btn btn-primary btn-sm mt-5 shrink-0" @click="skip('/home')">
+              <button type="button" class="admin-btn admin-btn-primary shrink-0" @click="skip('/home')">
                 {{ t('admin.readiness.goDraw') }}
               </button>
             </div>
-            <h1 class="m-0 text-xl font-bold leading-7 tracking-tight sm:text-2xl">
+            <h1 class="m-0 text-xl font-semibold leading-7 tracking-tight text-zinc-900">
               {{ currentTitle }}
             </h1>
-            <p class="mb-0 mt-1 max-w-3xl text-sm leading-5 text-base-content/65">
+            <p class="mb-0 mt-1 max-w-3xl text-[13px] leading-5 text-zinc-500">
               {{ currentDescription }}
             </p>
           </div>
         </header>
 
-        <main class="flex-1 px-4 pt-5 pb-20 sm:px-6 md:pb-6 lg:px-8">
-          <div class="config-frame config-content-panel rounded-2xl border border-base-content/10 bg-base-100 p-4 shadow-sm sm:p-5 lg:p-6">
+        <main class="flex-1 px-4 pt-6 pb-20 sm:px-6 md:pb-8 lg:px-8">
+          <div class="config-frame">
             <router-view />
           </div>
         </main>
 
-        <footer class="mt-auto border-t border-base-content/10 bg-base-100 px-4 py-3 text-center text-xs text-base-content/60">
+        <footer class="mt-auto border-t border-zinc-200 bg-white px-4 py-3 text-center text-xs text-zinc-500">
           <p class="m-0">
-            &copy; {{ currentYear }} <a href="https://www.thus.chat/" class="link-hover">ELIO AI LAB</a>.
-            <a href="mailto:ceo@thus.chat" class="link-hover ml-1 font-medium text-base-content">EMAIL</a>. Elio Grove
+            &copy; {{ currentYear }} <a href="https://www.thus.chat/" class="text-zinc-700 hover:text-zinc-900 hover:underline">ELIO AI LAB</a> ·
+            <a href="mailto:ceo@thus.chat" class="text-zinc-700 hover:text-zinc-900 hover:underline">EMAIL</a> · Elio Grove
           </p>
         </footer>
       </div>

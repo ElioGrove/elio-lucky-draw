@@ -139,70 +139,66 @@ onUnmounted(() => clearTimeout(toastTimer))
 <template>
   <div class="config-page">
     <div class="toast toast-top toast-end z-40">
-      <div v-if="imgUploadToast === 2" class="alert alert-error text-sm">
+      <div v-if="imgUploadToast === 2" class="config-notice config-notice-error shadow-md">
         <span>{{ t('error.uploadFail') }}</span>
       </div>
-      <div v-if="imgUploadToast === 1" class="alert alert-success text-sm">
+      <div v-if="imgUploadToast === 1" class="config-notice shadow-md">
         <span>{{ t('error.uploadSuccess') }}</span>
       </div>
-      <div v-if="imgUploadToast === 3" class="alert alert-error text-sm">
+      <div v-if="imgUploadToast === 3" class="config-notice config-notice-error shadow-md">
         <span>{{ t('error.notImage') }}</span>
       </div>
-      <div v-if="imgUploadToast === 4" class="alert alert-error text-sm">
+      <div v-if="imgUploadToast === 4" class="config-notice config-notice-error shadow-md">
         <span>{{ t('error.fileTooLarge', { size: 10 }) }}</span>
       </div>
     </div>
 
-    <div class="config-toolbar justify-between">
-      <div class="flex flex-wrap items-center gap-2.5">
-        <label for="image-upload" class="btn btn-primary btn-sm cursor-pointer" :class="{ 'btn-disabled': busy }">
+    <div class="config-toolbar">
+      <div class="flex flex-wrap items-center gap-3">
+        <label for="image-upload" class="admin-btn admin-btn-primary" :class="{ 'is-disabled': busy }">
           {{ t('button.upload') }}
         </label>
         <input id="image-upload" type="file" class="hidden" :accept="limitType" :disabled="busy" @change="handleFileChange">
-        <span v-if="busy" class="loading loading-spinner loading-sm text-primary" />
+        <span v-if="busy" class="loading loading-spinner loading-sm text-zinc-700" />
+        <span class="text-xs text-zinc-500 tabular-nums">{{ t('admin.itemCount', { count: localImageList.length }) }}</span>
       </div>
-      <span class="text-sm text-base-content/60">{{ t('admin.itemCount', { count: localImageList.length }) }}</span>
     </div>
 
-    <p class="m-0 text-xs text-base-content/60">
+    <p class="m-0 text-xs text-zinc-500">
       {{ t('admin.mediaUi.imageHint') }}
     </p>
-    <p v-if="storageError" role="alert" class="alert alert-error text-sm">
+
+    <p v-if="storageError" role="alert" class="config-notice config-notice-error m-0">
       {{ storageError }}
     </p>
 
     <section class="config-section">
-      <header class="config-section-header">
-        <h2 class="config-section-title">
-          {{ t('admin.section.list') }}
-        </h2>
-      </header>
       <div v-if="localImageList.length === 0" class="config-empty">
         <p class="m-0 max-w-md leading-6">
           {{ t('admin.mediaUi.imageEmptyHint') }}
         </p>
       </div>
-      <ul v-else class="m-0 grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <ul v-else class="m-0 grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <li
           v-for="item in localImageList" :key="item.id"
-          class="flex flex-col overflow-hidden rounded-xl border border-base-content/10 bg-base-100 transition-shadow hover:shadow-sm"
+          class="flex flex-col overflow-hidden rounded-lg border border-zinc-200 bg-white"
         >
-          <div class="relative aspect-[16/10] w-full overflow-hidden bg-base-200/70">
+          <div class="relative aspect-[16/10] w-full overflow-hidden bg-zinc-100">
             <ImageSync :img-item="item" class="h-full w-full !rounded-none object-cover" />
-            <span v-if="isImageInUse(item)" class="badge badge-primary badge-sm absolute top-2 left-2 shadow-sm">
+            <span v-if="isImageInUse(item)" class="absolute top-2 left-2 rounded bg-zinc-900/85 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
               {{ t('admin.inUse') }}
             </span>
           </div>
-          <div class="flex items-center justify-between gap-2 p-3">
+          <div class="flex items-center justify-between gap-2 border-t border-zinc-100 p-3">
             <div class="min-w-0">
-              <p class="m-0 truncate text-sm font-medium" :title="formatImageName(item.name)">
+              <p class="m-0 truncate text-sm font-medium text-zinc-900" :title="formatImageName(item.name)">
                 {{ formatImageName(item.name) }}
               </p>
-              <p class="m-0 mt-0.5 text-xs text-base-content/50">
+              <p class="m-0 mt-0.5 text-xs text-zinc-500">
                 {{ item.url === 'Storage' ? t('admin.localFile') : t('admin.defaultAsset') }}
               </p>
             </div>
-            <button type="button" class="btn btn-error btn-outline btn-xs shrink-0" :disabled="busy" @click="confirmRemoveImage(item)">
+            <button type="button" class="admin-btn admin-btn-danger admin-btn-sm shrink-0" :disabled="busy" @click="confirmRemoveImage(item)">
               {{ t('button.delete') }}
             </button>
           </div>
