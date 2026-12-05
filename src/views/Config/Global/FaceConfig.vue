@@ -12,7 +12,7 @@ import useStore from '@/store'
 import { createDefaultGlobalConfig } from '@/store/globalConfig'
 import { createDefaultPrizeConfig } from '@/store/prizeConfig'
 import { themeChange } from '@/utils'
-import { createBackup, downloadBlob, restoreBackup, validateBackup } from '@/utils/backup'
+import { createBestEffortBackup, downloadBlob, restoreBackup, validateBackup } from '@/utils/backup'
 import { isHex, isRgbOrRgba } from '@/utils/color'
 import { isIntegerInRange, numericLimits } from '@/utils/validation'
 import PatternSetting from './components/PatternSetting.vue'
@@ -22,7 +22,7 @@ const { t } = useI18n()
 const globalConfig = useStore().globalConfig
 const personConfig = useStore().personConfig
 const prizeConfig = useStore().prizeConfig
-const { getTopTitle: topTitle, getTheme: localTheme, getPatterColor: patternColor, getPatternList: patternList, getCardColor: cardColor, getLuckyColor: luckyCardColor, getTextColor: textColor, getCardSize: cardSize, getTextSize: textSize, getRowCount: rowCount, getIsShowPrizeList: isShowPrizeList, getLanguage: userLanguage, getBackground: backgroundImage, getImageList: imageList,
+const { getTopTitle: topTitle, getTheme: localTheme, getPatterColor: patternColor, getPatternList: patternList, getCardColor: cardColor, getLuckyColor: luckyCardColor, getTextColor: textColor, getCardSize: cardSize, getTextSize: textSize, getRowCount: rowCount, getIsShowPrizeList: isShowPrizeList, getIsShowAvatar: isShowAvatar, getLanguage: userLanguage, getBackground: backgroundImage, getImageList: imageList,
 } = storeToRefs(globalConfig)
 const resetDataDialogRef = ref()
 interface ThemeDaType {
@@ -39,6 +39,7 @@ const textSizeValue = ref(structuredClone(textSize.value))
 const rowCountValue = ref(structuredClone(rowCount.value))
 const languageValue = ref(structuredClone(userLanguage.value))
 const isShowPrizeListValue = ref(structuredClone(isShowPrizeList.value))
+const isShowAvatarValue = ref(Boolean(isShowAvatar.value))
 const patternColorValue = ref(structuredClone(patternColor.value))
 const themeList = ref(Object.keys(daisyuiThemes))
 const daisyuiThemeList = ref<ThemeDaType>(daisyuiThemes)
@@ -60,10 +61,8 @@ function validateNumber(field: keyof typeof formErr.value, value: unknown) {
 
 function resetPersonLayout() {
   isRowCountChange.value = 2
-  setTimeout(() => {
-    personConfig.updatePersonLayout(rowCount.value)
-    isRowCountChange.value = 0
-  }, 1000)
+  personConfig.updatePersonLayout(rowCount.value)
+  isRowCountChange.value = 0
 }
 
 function clearPattern() {
@@ -74,7 +73,7 @@ function resetPattern() {
 }
 
 async function resetData() {
-  const previous = await createBackup({ globalConfig: globalConfig.globalConfig }, { personConfig: personConfig.personConfig }, { prizeConfig: prizeConfig.prizeConfig })
+  const previous = await createBestEffortBackup({ globalConfig: globalConfig.globalConfig }, { personConfig: personConfig.personConfig }, { prizeConfig: prizeConfig.prizeConfig })
   downloadBlob(previous, `luck-before-reset-${Date.now()}.json`)
   await restoreBackup(validateBackup({ format: 'luck-backup', version: 1, createdAt: new Date().toISOString(), global: createDefaultGlobalConfig(), people: { personConfig: { allPersonList: [], alreadyPersonList: [] } }, prizes: { prizeConfig: createDefaultPrizeConfig() }, images: [], audio: [] }))
   window.location.reload()
@@ -106,6 +105,7 @@ watch(themeValue, (val: any) => {
   globalConfig.setTheme({ name: val, detail: selectedThemeDetail })
   themeChange(val)
   if (selectedThemeDetail.primary && (isHex(selectedThemeDetail.primary) || isRgbOrRgba(selectedThemeDetail.primary))) {
+    cardColorValue.value = selectedThemeDetail.primary
     globalConfig.setCardColor(selectedThemeDetail.primary)
   }
 }, { deep: true })
@@ -136,6 +136,9 @@ watch(textSizeValue, (val) => {
 
 watch(isShowPrizeListValue, () => {
   globalConfig.setIsShowPrizeList(isShowPrizeListValue.value)
+})
+watch(isShowAvatarValue, (val) => {
+  globalConfig.setIsShowAvatar(val)
 })
 watch(backgroundImageValue, (val) => {
   globalConfig.setBackground(val)
@@ -180,21 +183,21 @@ watch(languageValue, (val) => {
 
         <label class="config-field">
           <span class="label"><span class="label-text">{{ t('table.language') }}</span></span>
-          <select v-model="languageValue" data-choose-theme class="select select-bordered w-full">
+          <select v-model="languageValue" class="select select-bordered w-full">
             <option v-for="item in languageList" :key="item.key" :value="item.key">{{ item.name }}</option>
           </select>
         </label>
 
         <label class="config-field">
           <span class="label"><span class="label-text">{{ t('table.theme') }}</span></span>
-          <select v-model="themeValue" data-choose-theme class="select select-bordered w-full">
+          <select v-model="themeValue" class="select select-bordered w-full">
             <option v-for="item in themeList" :key="item" :value="item">{{ item }}</option>
           </select>
         </label>
 
         <label class="config-field md:col-span-2">
           <span class="label"><span class="label-text">{{ t('table.backgroundImage') }}</span></span>
-          <select v-model="backgroundImageValue" data-choose-theme class="select select-bordered w-full">
+          <select v-model="backgroundImageValue" class="select select-bordered w-full">
             <option v-for="item in [{ name: t('admin.none'), url: '', id: '' }, ...imageList]" :key="item.id" :value="item">
               {{ item.name }}
             </option>
@@ -273,6 +276,13 @@ watch(languageValue, (val) => {
           <input
             type="checkbox" :checked="isShowPrizeListValue" class="checkbox checkbox-secondary"
             @change="isShowPrizeListValue = !isShowPrizeListValue"
+          >
+        </label>
+        <label class="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-base-content/10 px-4 py-3">
+          <span class="font-medium">{{ t('table.avatarDisplay') }}</span>
+          <input
+            type="checkbox" :checked="isShowAvatarValue" class="checkbox checkbox-secondary"
+            @change="isShowAvatarValue = !isShowAvatarValue"
           >
         </label>
       </div>

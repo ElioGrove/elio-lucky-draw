@@ -51,7 +51,7 @@ The project is open-source under the MIT License and is published by ELIO AI LAB
 
 ## Technology
 
-Luck is built with Vue 3, TypeScript and Vite, styled with Tailwind CSS and DaisyUI, with Pinia for state management, Vue Router for navigation, Vue I18n for localization, Three.js for the 3D draw animation, and SheetJS for Excel import/export. It is deployed as a static site on Cloudflare Pages.
+Luck is built with Vue 3, TypeScript and Vite, styled with Tailwind CSS and DaisyUI, with Pinia for state management, Vue Router for navigation, Vue I18n for localization, Three.js for the 3D draw animation, and SheetJS for Excel import/export. It is deployed as a pure front-end static site.
 
 ## Privacy
 

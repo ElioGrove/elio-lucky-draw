@@ -1,10 +1,10 @@
-import localforage from 'localforage'
 import z from 'zod'
 import { configSchemas, hasUnsafeKeys, parseConfig } from './configSchema'
+import { audioDbStore, imageDbStore } from './mediaStore'
 
 export const maxBackupSize = 200 * 1024 * 1024
-const imageStore = localforage.createInstance({ name: 'imgStore' })
-const audioStore = localforage.createInstance({ name: 'audioStore' })
+const imageStore = imageDbStore
+const audioStore = audioDbStore
 const mediaEntries = z.array(z.tuple([z.string(), z.string()])).max(1000)
 const schema = z.object({
   format: z.literal('luck-backup'),
@@ -61,6 +61,22 @@ export async function createBackup(global: unknown, people: unknown, prizes: unk
   return blob
 }
 
+export async function createBestEffortBackup(global: unknown, people: unknown, prizes: unknown): Promise<Blob> {
+  try {
+    return await createBackup(global, people, prizes)
+  }
+  catch {
+    const raw = {
+      format: 'luck-recovery-snapshot',
+      createdAt: new Date().toISOString(),
+      global,
+      people,
+      prizes,
+    }
+    return new Blob([JSON.stringify(raw)], { type: 'application/json' })
+  }
+}
+
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -83,7 +99,12 @@ export async function restoreBackup(backup: Backup) {
       try {
         parseConfig(key, JSON.parse(raw))
       }
-      catch { localStorage.setItem(`luck-recovery-${key}`, raw) }
+      catch {
+        try {
+          localStorage.setItem(`luck-recovery-${key}`, raw)
+        }
+        catch { /* Ignore quota errors while preserving damaged bytes so restore can proceed. */ }
+      }
     }
     for (const [store, entries] of stores) {
       const nextKeys = new Set(entries.map(([key]) => key))

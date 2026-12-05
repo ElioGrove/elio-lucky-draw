@@ -18,9 +18,7 @@ export const usePersonConfig = defineStore('person', {
   getters: {
     // 获取全部人员名单
     getAllPersonList(state) {
-      return state.personConfig.allPersonList.filter((item: IPersonConfig) => {
-        return item
-      })
+      return state.personConfig.allPersonList
     },
     // 获取未获此奖的人员名单
     getNotThisPrizePersonList(state: any) {
@@ -70,6 +68,7 @@ export const usePersonConfig = defineStore('person', {
         return
       }
       const peopleById = new Map(this.personConfig.allPersonList.map(item => [item.id, item]))
+      const alreadyIds = new Set(this.personConfig.alreadyPersonList.map(item => item.id))
       const prizeTime = dayjs().format('YYYY-MM-DD HH:mm:ss')
       personList.forEach((person: IPersonConfig) => {
         const item = peopleById.get(person.id)
@@ -79,7 +78,11 @@ export const usePersonConfig = defineStore('person', {
           item.prizeTime.push(prizeTime)
           item.prizeId.push(String(prize.id))
         }
-        this.personConfig.alreadyPersonList.push(person)
+        const winner = item ?? person
+        if (!alreadyIds.has(winner.id)) {
+          this.personConfig.alreadyPersonList.push(winner)
+          alreadyIds.add(winner.id)
+        }
       })
     },
     // 从已中奖移动到未中奖

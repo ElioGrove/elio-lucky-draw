@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ConfirmDialog from '@/components/ConfirmDialog/index.vue'
 import useStore from '@/store'
-import { createBackup, downloadBlob, maxBackupSize, restoreBackup, validateBackup } from '@/utils/backup'
+import { createBackup, createBestEffortBackup, downloadBlob, maxBackupSize, restoreBackup, validateBackup } from '@/utils/backup'
 import { getRecoveryData, persistenceIssue } from '@/utils/persistence'
 
 const { t } = useI18n()
@@ -35,8 +35,8 @@ async function importBackup(event: Event) {
     confirmDialog.value?.open(t('dialog.restoreBackup', { count: backup.people.personConfig.allPersonList.length, prizes: backup.prizes.prizeConfig.prizeList.length }), async () => {
       busy.value = true
       try {
-        // Download a complete copy of the current event before replacing it.
-        const previous = await createBackup({ globalConfig: stores.globalConfig.globalConfig }, { personConfig: stores.personConfig.personConfig }, { prizeConfig: stores.prizeConfig.prizeConfig })
+        // Download a snapshot of the current event before replacing it, even if current storage is damaged.
+        const previous = await createBestEffortBackup({ globalConfig: stores.globalConfig.globalConfig }, { personConfig: stores.personConfig.personConfig }, { prizeConfig: stores.prizeConfig.prizeConfig })
         downloadBlob(previous, `luck-before-restore-${Date.now()}.json`)
         await restoreBackup(backup)
         window.location.reload()

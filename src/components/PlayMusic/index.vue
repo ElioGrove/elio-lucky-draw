@@ -1,20 +1,17 @@
 <script setup lang='ts'>
 import type { IMusic } from '@/types/storeType'
-import localforage from 'localforage'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import useStore from '@/store'
+import { audioDbStore } from '@/utils/mediaStore'
 import { resolveMusicUrl } from '@/utils/music'
 
 const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const isConfigRoute = computed(() => route.path.includes('/config'))
-const audioDbStore = localforage.createInstance({
-  name: 'audioStore',
-})
 const audio = ref<HTMLAudioElement>()
 const loading = ref(false)
 const playbackError = ref('')
@@ -38,7 +35,7 @@ async function play(item: IMusic, request: number) {
   try {
     const audioUrl = item.url === 'Storage'
       ? await audioDbStore.getItem<string>(item.name)
-      : resolveMusicUrl(item.url)
+      : resolveMusicUrl(item.url, item)
     // A previous storage read may finish after pause, next-track, or unmount.
     if (request !== playRequest)
       return

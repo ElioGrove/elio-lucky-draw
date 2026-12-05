@@ -8,3 +8,8 @@ declare module '*.vue' {
 }
 
 declare module 'sparticles'
+
+declare module '*.m4a' {
+  const src: string
+  export default src
+}

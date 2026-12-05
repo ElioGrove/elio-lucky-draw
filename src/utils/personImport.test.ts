@@ -59,4 +59,9 @@ describe('bounded participant import', () => {
       expect(parsePersonWorkbook(data)[0]).toMatchObject({ uid: '1', name: 'A' })
     }
   })
+
+  it('rejects non-workbook files masquerading as legacy XLS', async () => {
+    const fakeHtml = new TextEncoder().encode('<html><body><table><tr><td>1</td></tr></table></body></html>').buffer
+    await expect(checkWorkbookArchive(fakeHtml)).rejects.toThrow('importInvalid')
+  })
 })

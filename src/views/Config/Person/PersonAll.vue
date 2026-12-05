@@ -2,12 +2,10 @@
 <script setup lang='ts'>
 import type { IPersonConfig } from '@/types/storeType'
 import { storeToRefs } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import * as XLSX from 'xlsx'
 import ConfirmDialog from '@/components/ConfirmDialog/index.vue'
-import DaiysuiTable from '@/components/DaiysuiTable/index.vue'
-import i18n from '@/locales/i18n'
+import DaisyuiTable from '@/components/DaisyuiTable/index.vue'
 import useStore from '@/store'
 import { getDefaultPersonList } from '@/store/data'
 import { addOtherInfo } from '@/utils'
@@ -72,9 +70,10 @@ async function handleFileChange(e: Event) {
     input.value = ''
   }
 }
-function exportData() {
-  const data = buildPersonExportRows(allPersonList.value, key => i18n.global.t(key))
+async function exportData() {
+  const data = buildPersonExportRows(allPersonList.value, key => t(key))
   if (data.length > 0) {
+    const XLSX = await import('xlsx')
     const dataBinary = XLSX.utils.json_to_sheet(data)
     const dataBinaryBinary = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(dataBinaryBinary, dataBinary, 'Sheet1')
@@ -98,72 +97,65 @@ function delPersonItem(row: IPersonConfig) {
 }
 
 // 下载模板，使用默认人员信息
-function downloadTemplate() {
+async function downloadTemplate() {
   // 获取默认人员列表
   const defaultPersonList = getDefaultPersonList(50)
 
   // 准备导出数据，只保留需要的字段
   const templateData = defaultPersonList.map((person) => {
     return {
-      [i18n.global.t('data.number')]: person.uid,
-      [i18n.global.t('data.name')]: person.name,
-      [i18n.global.t('data.department')]: person.department,
-      [i18n.global.t('data.identity')]: person.identity,
+      [t('data.number')]: person.uid,
+      [t('data.name')]: person.name,
+      [t('data.department')]: person.department,
+      [t('data.identity')]: person.identity,
     }
   })
 
   // 生成 Excel 文件
+  const XLSX = await import('xlsx')
   const worksheet = XLSX.utils.json_to_sheet(templateData)
   const workbook = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Sheet1')
   XLSX.writeFile(workbook, t('data.xlsxName'))
 }
 
-const tableColumns = [
+const tableColumns = computed(() => [
   {
-    label: i18n.global.t('data.number'),
+    label: t('data.number'),
     props: 'uid',
   },
   {
-    label: i18n.global.t('data.name'),
+    label: t('data.name'),
     props: 'name',
   },
   {
-    label: i18n.global.t('data.department'),
+    label: t('data.department'),
     props: 'department',
   },
   {
-    label: i18n.global.t('data.identity'),
+    label: t('data.identity'),
     props: 'identity',
   },
   {
-    label: i18n.global.t('data.isWin'),
+    label: t('data.isWin'),
     props: 'isWin',
     formatValue(row: IPersonConfig) {
-      return row.isWin ? i18n.global.t('data.yes') : i18n.global.t('data.no')
+      return row.isWin ? t('data.yes') : t('data.no')
     },
   },
   {
-    label: i18n.global.t('data.operation'),
+    label: t('data.operation'),
     actions: [
-      // {
-      //     label: '编辑',
-      //     type: 'btn-info',
-      //     onClick: (row: any) => {
-      //         delPersonItem(row)
-      //     }
-      // },
       {
-        label: i18n.global.t('data.delete'),
+        label: t('data.delete'),
         type: 'btn-error',
         onClick: (row: IPersonConfig) => {
           delPersonItem(row)
         },
       },
-
     ],
   },
-]
+])
 </script>
 
 <template>
@@ -252,7 +244,7 @@ const tableColumns = [
     </div>
 
     <section class="config-section">
-      <DaiysuiTable :table-columns="tableColumns" :data="allPersonList" />
+      <DaisyuiTable :table-columns="tableColumns" :data="allPersonList" />
     </section>
     <ConfirmDialog ref="confirmDialog" />
   </div>

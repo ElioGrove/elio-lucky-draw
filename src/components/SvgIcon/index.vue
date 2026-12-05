@@ -12,7 +12,7 @@ const props = defineProps({
   },
   color: {
     type: String,
-    default: '#242424',
+    default: '',
   },
   size: {
     type: String,
@@ -29,15 +29,15 @@ const symbolId = computed(() => `#${props.prefix}-${props.name}`)
     class="svg-icon"
     :width="props.size"
     :height="props.size"
+    :style="props.color ? { color: props.color } : undefined"
   >
-    <use :xlink:href="symbolId" />
+    <use :href="symbolId" />
   </svg>
 </template>
 
 <style scoped>
 .svg-icon {
-  width: 24px;
-  height: 24px;
+  display: inline-block;
   fill: currentColor;
 }
 </style>

@@ -22,11 +22,17 @@ const { selectedPrize, selectPrize, submitData } = usePrizeBatchEditor()
 const confirmDialog = ref<InstanceType<typeof ConfirmDialog>>()
 const countErrors = ref<Record<string, string>>({})
 
+function createPrizeId(): string {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
 function addPrize() {
-  const defaultPrizeCOnfig: IPrizeConfig = {
-    id: new Date().getTime().toString(),
+  const defaultPrizeConfig: IPrizeConfig = {
+    id: createPrizeId(),
     name: i18n.global.t('data.prizeName'),
-    sort: 0,
+    sort: prizeList.value.length + 1,
     isAll: false,
     count: 1,
     isUsedCount: 0,
@@ -44,29 +50,15 @@ function addPrize() {
     isShow: true,
     frequency: 1,
   }
-  prizeConfig.addPrizeConfig(defaultPrizeCOnfig)
+  prizeConfig.addPrizeConfig(defaultPrizeConfig)
+  prizeConfig.selectNextAvailablePrize(true)
 }
 
 function changePrizeStatus(item: IPrizeConfig) {
-  // if (item.isUsed == true) {
-  //     item.isUsedCount = 0;
-  //     if (item.separateCount && item.separateCount.countList.length) {
-  //         item.separateCount.countList.forEach((countItem: any) => {
-  //             countItem.isUsedCount = 0;
-  //         })
-  //     }
-  // }
-  // else {
-  //     item.isUsedCount = item.count;
-  //     if (item.separateCount && item.separateCount.countList.length) {
-  //         item.separateCount.countList.forEach((countItem: any) => {
-  //             countItem.isUsedCount = countItem.count;
-  //         })
-  //     }
-  // }
-  item.isUsed ? item.isUsedCount = 0 : item.isUsedCount = item.count
+  item.isUsedCount = item.isUsed ? 0 : item.count
   item.separateCount.countList = []
   item.isUsed = !item.isUsed
+  prizeConfig.selectNextAvailablePrize(true)
 }
 
 function changePrizePerson(item: IPrizeConfig, event: Event) {
@@ -92,14 +84,19 @@ function resetDefault() {
 
 function sort(item: IPrizeConfig, isUp: number) {
   const itemIndex = prizeList.value.indexOf(item)
-  if (isUp === 1) {
-    prizeList.value.splice(itemIndex, 1)
-    prizeList.value.splice(itemIndex - 1, 0, item)
+  if (itemIndex === -1) {
+    return
   }
-  else {
-    prizeList.value.splice(itemIndex, 1)
-    prizeList.value.splice(itemIndex + 1, 0, item)
+  const targetIndex = isUp === 1 ? itemIndex - 1 : itemIndex + 1
+  if (targetIndex < 0 || targetIndex >= prizeList.value.length) {
+    return
   }
+  prizeList.value.splice(itemIndex, 1)
+  prizeList.value.splice(targetIndex, 0, item)
+  prizeList.value.forEach((prize, index) => {
+    prize.sort = index + 1
+  })
+  prizeConfig.selectNextAvailablePrize(true)
 }
 function delItem(item: IPrizeConfig) {
   prizeConfig.deletePrizeConfig(item.id)
@@ -137,13 +134,13 @@ async function delAll() {
             <div class="join shrink-0">
               <button
                 class="btn btn-ghost btn-xs join-item" :disabled="prizeList.indexOf(item) === 0"
-                :aria-label="t('tooltip.edit')" @click="sort(item, 1)"
+                :aria-label="t('tooltip.moveUp')" @click="sort(item, 1)"
               >
                 <svg-icon name="up" class="h-4 w-4" />
               </button>
               <button
                 class="btn btn-ghost btn-xs join-item" :disabled="prizeList.indexOf(item) === prizeList.length - 1"
-                :aria-label="t('tooltip.edit')" @click="sort(item, 0)"
+                :aria-label="t('tooltip.moveDown')" @click="sort(item, 0)"
               >
                 <svg-icon name="down" class="h-4 w-4" />
               </button>

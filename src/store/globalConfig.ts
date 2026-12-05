@@ -204,7 +204,7 @@ export const useGlobalConfig = defineStore('global', {
     },
     repairDefaultMusicUrls() {
       for (const track of this.globalConfig.musicList)
-        track.url = resolveMusicUrl(track.url)
+        track.url = resolveMusicUrl(track.url, track)
     },
     setMusicVolume(volume: number) {
       if (Number.isFinite(volume))
@@ -242,6 +242,10 @@ export const useGlobalConfig = defineStore('global', {
     // 设置是否显示奖品列表
     setIsShowPrizeList(isShowPrizeList: boolean) {
       this.globalConfig.isSHowPrizeList = isShowPrizeList
+    },
+    // 设置是否显示头像
+    setIsShowAvatar(isShowAvatar: boolean) {
+      this.globalConfig.isShowAvatar = isShowAvatar
     },
     // 设置
     setLanguage(language: Language) {

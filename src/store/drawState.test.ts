@@ -133,4 +133,18 @@ describe('draw state consistency', () => {
     const withoutLayout = (value: string) => JSON.parse(value, (key, item) => key === 'x' || key === 'y' ? undefined : item)
     expect(withoutLayout(JSON.stringify(personStore.personConfig))).toEqual(withoutLayout(before))
   })
+
+  it('does not duplicate alreadyPersonList entries when a participant wins multiple all-participant prizes', () => {
+    const personStore = usePersonConfig()
+    const prizeStore = usePrizeConfig()
+    const person = createPerson()
+    personStore.addNotPersonList([person])
+
+    personStore.addAlreadyPersonList([person], prizeStore.prizeConfig.prizeList[0])
+    personStore.addAlreadyPersonList([person], prizeStore.prizeConfig.prizeList[1])
+
+    expect(personStore.getAlreadyPersonList).toHaveLength(1)
+    expect(personStore.getAlreadyPersonDetail).toHaveLength(1)
+    expect(personStore.getAlreadyPersonList[0].prizeName).toHaveLength(2)
+  })
 })

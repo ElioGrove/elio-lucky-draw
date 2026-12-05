@@ -1,24 +1,24 @@
 # 内置背景音乐
 
-沿用原项目默认的 11 首背景音乐，来源为 https://to2026.xyz/resource/audio/ 。2026-10-07 因源站证书过期，将现有音频恢复为项目静态资源，随 Cloudflare 部署。播放时通过本站 HTTPS 加载，不依赖原站，也不会绕过浏览器的证书校验。
+沿用原项目默认的 11 首背景音乐，来源为 https://to2026.xyz/resource/audio/ 。2026-10-07 因源站证书过期，将现有音频恢复为项目静态资源随站点一并托管。播放时通过本站 HTTPS 加载，不依赖原站，也不会绕过浏览器的证书校验。
 
-全部转码为 128 kbps、44.1 kHz 双声道 MP3，统一浏览器格式支持并减少体积。歌单保留原来的展示名称；`src/utils/music.ts` 记录名称与资源的对应关系，Vite 为产物生成内容哈希。音频仅在播放时加载。
+全部转码为 64 kbps、44.1 kHz 双声道 AAC-LC（`.m4a`，启用 `faststart`），在保持良好听感与全浏览器兼容性的同时将体积压缩约 50%。歌单保留原来的展示名称；`src/utils/music.ts` 记录 ID、名称与资源的对应关系，Vite 为产物生成内容哈希。音频仅在播放时按需加载。
 
 这些音乐沿用原项目的素材；项目的代码许可证不代表第三方音频的授权。
 
 | 原歌单名称 | 项目文件 | 时长（秒） |
 | --- | --- | --- |
-| Radetzky March.mp3 | radetzky-march.mp3 | 187 |
-| Geoff Knorr - China (The Industrial Era).ogg | china-industrial.mp3 | 215 |
-| Geoff Knorr&Phill Boucher - China (The Atomic Era).ogg | china-atomic.mp3 | 199 |
-| Shanghai.mp3 | shanghai.mp3 | 241 |
-| Waltz No.2.mp3 | waltz-no-2.mp3 | 223 |
-| WildChinaTheme.mp3 | wild-china.mp3 | 134 |
-| 边程&房东的猫 - 美好事物-再遇少年.ogg | beautiful-things.mp3 | 245 |
-| 大乔小乔 - 相见难别亦难.ogg | hard-to-part.mp3 | 202 |
-| 你要跳舞吗-新裤子.mp3 | dance.mp3 | 193 |
-| 生命-声音玩具.mp3 | life.mp3 | 540 |
-| 与非门 - Happy New Year.ogg | happy-new-year.mp3 | 219 |
+| Radetzky March.mp3 | radetzky-march.m4a | 187 |
+| Geoff Knorr - China (The Industrial Era).ogg | china-industrial.m4a | 215 |
+| Geoff Knorr&Phill Boucher - China (The Atomic Era).ogg | china-atomic.m4a | 199 |
+| Shanghai.mp3 | shanghai.m4a | 241 |
+| Waltz No.2.mp3 | waltz-no-2.m4a | 223 |
+| WildChinaTheme.mp3 | wild-china.m4a | 134 |
+| 边程&房东的猫 - 美好事物-再遇少年.ogg | beautiful-things.m4a | 245 |
+| 大乔小乔 - 相见难别亦难.ogg | hard-to-part.m4a | 202 |
+| 你要跳舞吗-新裤子.mp3 | dance.m4a | 193 |
+| 生命-声音玩具.mp3 | life.m4a | 540 |
+| 与非门 - Happy New Year.ogg | happy-new-year.m4a | 219 |
 
 原文件 SHA-256（用于核对恢复来源）：
 

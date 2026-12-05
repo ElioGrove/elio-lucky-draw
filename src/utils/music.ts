@@ -1,15 +1,15 @@
 import type { IMusic } from '@/types/storeType'
-import track7 from '@/assets/audio/beautiful-things.mp3'
-import track3 from '@/assets/audio/china-atomic.mp3'
-import track2 from '@/assets/audio/china-industrial.mp3'
-import track9 from '@/assets/audio/dance.mp3'
-import track11 from '@/assets/audio/happy-new-year.mp3'
-import track8 from '@/assets/audio/hard-to-part.mp3'
-import track10 from '@/assets/audio/life.mp3'
-import track1 from '@/assets/audio/radetzky-march.mp3'
-import track4 from '@/assets/audio/shanghai.mp3'
-import track5 from '@/assets/audio/waltz-no-2.mp3'
-import track6 from '@/assets/audio/wild-china.mp3'
+import track7 from '@/assets/audio/beautiful-things.m4a'
+import track3 from '@/assets/audio/china-atomic.m4a'
+import track2 from '@/assets/audio/china-industrial.m4a'
+import track9 from '@/assets/audio/dance.m4a'
+import track11 from '@/assets/audio/happy-new-year.m4a'
+import track8 from '@/assets/audio/hard-to-part.m4a'
+import track10 from '@/assets/audio/life.m4a'
+import track1 from '@/assets/audio/radetzky-march.m4a'
+import track4 from '@/assets/audio/shanghai.m4a'
+import track5 from '@/assets/audio/waltz-no-2.m4a'
+import track6 from '@/assets/audio/wild-china.m4a'
 
 export const bundledMusicList: IMusic[] = [
   { id: 'radetzky-march', name: 'Radetzky March.mp3', url: track1 },
@@ -25,21 +25,38 @@ export const bundledMusicList: IMusic[] = [
   { id: 'happy-new-year', name: '与非门 - Happy New Year.ogg', url: track11 },
 ]
 
-// Repair only known defaults; uploaded tracks and custom URLs keep their sources.
-export function resolveMusicUrl(url: string): string {
+const bundledById = new Map(bundledMusicList.map(track => [track.id, track]))
+const bundledByName = new Map(bundledMusicList.map(track => [track.name, track]))
+
+function isLocalBundledAssetPath(url: string): boolean {
+  return /^(?:\.?\/)?(?:mp3|m4a|assets|src\/assets\/audio)\//.test(url)
+}
+
+// Repair known defaults (legacy external host and stale build-hashed asset URLs);
+// uploaded tracks and custom URLs keep their sources.
+export function resolveMusicUrl(url: string, track?: Pick<IMusic, 'id' | 'name'>): string {
+  if (url === 'Storage') {
+    return url
+  }
+  if (track) {
+    const bundled = bundledById.get(track.id) ?? (isLocalBundledAssetPath(url) ? bundledByName.get(track.name) : undefined)
+    if (bundled && (bundled.url === url || isLocalBundledAssetPath(url))) {
+      return bundled.url
+    }
+  }
   try {
     const source = new URL(url)
     if (source.origin === 'https://to2026.xyz') {
       const path = decodeURIComponent(source.pathname)
-      const track = bundledMusicList.find(item => path === `/resource/audio/${item.name}`)
-      if (track)
-        return track.url
+      const matched = bundledMusicList.find(item => path === `/resource/audio/${item.name}`)
+      if (matched)
+        return matched.url
     }
   }
   catch { /* Relative asset paths and the Storage marker are already valid. */ }
   return url
 }
 
-export function isBundledMusic(url: string): boolean {
-  return bundledMusicList.some(track => track.url === resolveMusicUrl(url))
+export function isBundledMusic(url: string, track?: Pick<IMusic, 'id' | 'name'>): boolean {
+  return bundledMusicList.some(item => item.url === resolveMusicUrl(url, track))
 }

@@ -1,10 +1,7 @@
 import type { IPersonConfig, IPrizeConfig } from '@/types/storeType'
 
+import { publicAssetUrl } from '@/utils/mediaStore'
 import { bundledMusicList } from '@/utils/music'
-// 获取 Vite base 路径，用于正确访问 public 目录下的资源
-// 确保 baseUrl 以 / 结尾，如果没有则添加
-const baseUrl = import.meta.env.BASE_URL || '/'
-const normalizedBaseUrl = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
 
 // 生成随机六位数字
 function generateRandomSixDigits(): string {
@@ -258,7 +255,7 @@ export const defaultPrizeList = <IPrizeConfig[]>[
     picture: {
       id: '2',
       name: '三等奖',
-      url: `${normalizedBaseUrl}images/image3.png`,
+      url: publicAssetUrl('images/image3.png'),
     },
     separateCount: {
       enable: true,
@@ -279,7 +276,7 @@ export const defaultPrizeList = <IPrizeConfig[]>[
     picture: {
       id: '1',
       name: '二等奖',
-      url: `${normalizedBaseUrl}images/image2.png`,
+      url: publicAssetUrl('images/image2.png'),
     },
     separateCount: {
       enable: false,
@@ -300,7 +297,7 @@ export const defaultPrizeList = <IPrizeConfig[]>[
     picture: {
       id: '0',
       name: '一等奖',
-      url: `${normalizedBaseUrl}images/image1.png`,
+      url: publicAssetUrl('images/image1.png'),
     },
     separateCount: {
       enable: false,
@@ -321,7 +318,7 @@ export const defaultPrizeList = <IPrizeConfig[]>[
     picture: {
       id: '3',
       name: '超级奖',
-      url: `${normalizedBaseUrl}images/image4.png`,
+      url: publicAssetUrl('images/image4.png'),
     },
     separateCount: {
       enable: false,
@@ -342,7 +339,7 @@ export const defaultPrizeList = <IPrizeConfig[]>[
     picture: {
       id: '4',
       name: '特别奖',
-      url: `${normalizedBaseUrl}images/image5.png`,
+      url: publicAssetUrl('images/image5.png'),
     },
     separateCount: {
       enable: false,
@@ -354,27 +351,7 @@ export const defaultPrizeList = <IPrizeConfig[]>[
     frequency: 1,
   },
 ]
-export const defaultCurrentPrize = <IPrizeConfig>{
-  id: '001',
-  name: '三等奖',
-  sort: 1,
-  isAll: false,
-  count: 12,
-  isUsedCount: 0,
-  picture: {
-    id: '2',
-    name: '三等奖',
-    url: '/images/image3.png',
-  },
-  separateCount: {
-    enable: true,
-    countList: [],
-  },
-  desc: '三等奖',
-  isShow: true,
-  isUsed: false,
-  frequency: 1,
-}
+export const defaultCurrentPrize: IPrizeConfig = structuredClone(defaultPrizeList[0])
 export const defaultTemporaryPrize = <IPrizeConfig>{
   id: '',
   name: '',
@@ -383,7 +360,7 @@ export const defaultTemporaryPrize = <IPrizeConfig>{
   count: 1,
   isUsedCount: 0,
   picture: {
-    id: '-1',
+    id: '',
     name: '',
     url: '',
   },
@@ -401,27 +378,27 @@ export const defaultImageList = [
   {
     id: '0',
     name: '一等奖',
-    url: '/images/image1.png',
+    url: publicAssetUrl('images/image1.png'),
   },
   {
     id: '1',
     name: '二等奖',
-    url: '/images/image2.png',
+    url: publicAssetUrl('images/image2.png'),
   },
   {
     id: '2',
     name: '三等奖',
-    url: '/images/image3.png',
+    url: publicAssetUrl('images/image3.png'),
   },
   {
     id: '3',
     name: '超级奖',
-    url: '/images/image4.png',
+    url: publicAssetUrl('images/image4.png'),
   },
   {
     id: '4',
     name: '特别奖',
-    url: '/images/image5.png',
+    url: publicAssetUrl('images/image5.png'),
   },
 ]
 export const defaultPatternList = [21, 38, 55, 54, 53, 70, 87, 88, 89, 23, 40, 57, 74, 91, 92, 93, 76, 59, 42, 25, 24, 27, 28, 29, 46, 63, 62, 61, 78, 95, 96, 97, 20, 19, 31, 48, 65, 66, 67, 84, 101, 100, 99, 32, 33]

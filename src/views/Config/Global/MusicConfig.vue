@@ -1,6 +1,5 @@
 <script setup lang='ts'>
 import type { IMusic } from '@/types/storeType'
-import localforage from 'localforage'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -9,18 +8,20 @@ import { useStorageFeedback } from '@/hooks/useStorageFeedback'
 
 import useStore from '@/store'
 import { readFileData } from '@/utils/file'
+import { audioDbStore } from '@/utils/mediaStore'
 import { isBundledMusic } from '@/utils/music'
 
 const { t } = useI18n()
 const { storageError, busy, run } = useStorageFeedback()
 const confirmDialog = ref<InstanceType<typeof ConfirmDialog>>()
-const audioUploadToast = ref(0) // 0是不显示，1是成功，2是失败,3是不是图片
+const audioUploadToast = ref(0) // 0是不显示，1是成功，2是失败,3是不是音频
 const maxAudioFileSize = 50 * 1024 * 1024
 let toastTimer: ReturnType<typeof setTimeout> | undefined
-const audioDbStore = localforage.createInstance({
-  name: 'audioStore',
-})
 const globalConfig = useStore().globalConfig
+
+function formatTrackName(name: string): string {
+  return name.replace(/^\d+\+/, '')
+}
 
 const { getMusicList: localMusicList, getMusicVolume: musicVolume, getMusicMuted: musicMuted } = storeToRefs(globalConfig)
 const muted = computed(() => musicMuted.value || musicVolume.value === 0)
@@ -202,11 +203,11 @@ onUnmounted(() => clearTimeout(toastTimer))
       <ul v-else class="m-0 p-0">
         <li v-for="item in localMusicList" :key="item.id" class="config-list-row">
           <div class="min-w-0">
-            <p class="m-0 truncate font-medium" :title="item.name">
-              {{ item.name }}
+            <p class="m-0 truncate font-medium" :title="formatTrackName(item.name)">
+              {{ formatTrackName(item.name) }}
             </p>
             <p class="mb-0 mt-1 text-xs text-base-content/50">
-              {{ item.url === 'Storage' ? t('admin.localFile') : isBundledMusic(item.url) ? t('admin.bundledAudio') : t('admin.remoteFile') }}
+              {{ item.url === 'Storage' ? t('admin.localFile') : isBundledMusic(item.url, item) ? t('admin.bundledAudio') : t('admin.remoteFile') }}
             </p>
           </div>
           <div class="flex shrink-0 gap-2 self-end sm:self-auto">

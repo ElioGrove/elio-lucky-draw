@@ -1,15 +1,12 @@
 <script setup lang='ts'>
-import localforage from 'localforage'
 import { onUnmounted, ref, watch } from 'vue'
+import { imageDbStore } from '@/utils/mediaStore'
 
 const props = defineProps({
   imgItem: {
     type: Object,
     default: () => ({}),
   },
-})
-const imageDbStore = localforage.createInstance({
-  name: 'imgStore',
 })
 
 const imgUrl = ref('')

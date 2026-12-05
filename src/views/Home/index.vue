@@ -18,12 +18,14 @@ import useStore from '@/store'
 import { filterData, selectCard } from '@/utils'
 import { rgba } from '@/utils/color'
 import { escapeHtml } from '@/utils/html'
+import { publicAssetUrl } from '@/utils/mediaStore'
 import { sampleWithoutReplacement } from '@/utils/random'
 import { getDrawCount } from '@/utils/validation'
 import PrizeList from './PrizeList.vue'
 import 'vue-toast-notification/dist/theme-sugar.css'
 
 const { t } = useI18n()
+const faviconUrl = publicAssetUrl('favicon.svg')
 const toast = useToast()
 const router = useRouter()
 const personConfig = useStore().personConfig
@@ -65,6 +67,7 @@ const personPool = ref<IPersonConfig[]>([])
 const intervalTimer = ref<any>(null)
 const confettiFrameIds = new Set<number>()
 let disposed = false
+let controlsActive = false
 // 填充数据，填满七行
 function initTableData() {
   if (allPersonList.value.length <= 0) {
@@ -79,7 +82,7 @@ function initTableData() {
 function init() {
   const felidView = 40
   const width = window.innerWidth
-  const height = window.innerHeight
+  const height = window.innerHeight * 0.9
   const aspect = width / height
   const nearPlane = 1
   const farPlane = 10000
@@ -89,7 +92,7 @@ function init() {
   camera.value = new PerspectiveCamera(felidView, aspect, nearPlane, farPlane)
   camera.value.position.z = cameraZ.value
   renderer.value = new CSS3DRenderer()
-  renderer.value.setSize(width, height * 0.9)
+  renderer.value.setSize(width, height)
   renderer.value.domElement.style.position = 'absolute'
   // 垂直居中
   renderer.value.domElement.style.paddingTop = '50px'
@@ -104,6 +107,8 @@ function init() {
   controls.value.minDistance = 500
   controls.value.maxDistance = 6000
   controls.value.addEventListener('change', render)
+  controls.value.addEventListener('start', handleControlsStart)
+  controls.value.addEventListener('end', handleControlsEnd)
 
   const tableLen = tableData.value.length
   for (let i = 0; i < tableLen; i++) {
@@ -244,31 +249,55 @@ function transform(targets: any[], duration: number) {
       .onComplete(() => {
         resolve('')
       })
+    ensureAnimating()
   })
 }
 function onWindowResize() {
-  camera.value.aspect = window.innerWidth / window.innerHeight
+  const width = window.innerWidth
+  const height = window.innerHeight * 0.9
+  camera.value.aspect = width / height
   camera.value.updateProjectionMatrix()
 
-  renderer.value.setSize(window.innerWidth, window.innerHeight)
+  renderer.value.setSize(width, height)
   render()
 }
 
+function handleControlsStart() {
+  controlsActive = true
+  ensureAnimating()
+}
+
+function handleControlsEnd() {
+  controlsActive = false
+  controls.value?.update()
+}
+
+function ensureAnimating() {
+  if (disposed || animationFrameId.value !== null) {
+    return
+  }
+  animationFrameId.value = requestAnimationFrame(animation)
+}
+
 /**
- * [animation update all tween && controls]
+ * [animation update active tweens && controls on demand]
  */
 function animation() {
+  animationFrameId.value = null
+  if (disposed) {
+    return
+  }
   const hasTweens = TWEEN.getAll().length > 0
   TWEEN.update()
   if (hasTweens) {
     render()
   }
-  if (controls.value) {
+  if (controls.value && controlsActive) {
     controls.value.update()
   }
-  // 设置自动旋转
-  // 设置相机位置
-  animationFrameId.value = requestAnimationFrame(animation)
+  if (TWEEN.getAll().length > 0 || controlsActive) {
+    animationFrameId.value = requestAnimationFrame(animation)
+  }
 }
 
 // // 旋转的动画
@@ -297,6 +326,7 @@ function rollBall(rotateY: number, duration: number) {
       .onComplete(() => {
         resolve('')
       })
+    ensureAnimating()
   })
 }
 // 将视野转回正面
@@ -332,7 +362,9 @@ function resetCamera() {
           camera.value.rotation.z = -0
           controls.value.reset()
         })
+      ensureAnimating()
     })
+  ensureAnimating()
 }
 
 function render() {
@@ -466,6 +498,7 @@ async function stopLottery() {
         }
       })
   })
+  ensureAnimating()
 }
 // 继续
 async function continueLottery() {
@@ -573,8 +606,13 @@ function setDefaultPersonList() {
 }
 // 随机替换数据
 function randomBallData(mod: 'default' | 'sphere' = 'default') {
-  // 两秒执行一次
+  if (allPersonList.value.length === 0 || tableData.value.length === 0) {
+    return
+  }
   intervalTimer.value = setInterval(() => {
+    if (allPersonList.value.length === 0 || tableData.value.length === 0) {
+      return
+    }
     // 产生随机数数组
     const indexLength = 4
     const cardRandomIndexArr: number[] = []
@@ -595,25 +633,25 @@ function randomBallData(mod: 'default' | 'sphere' = 'default') {
       }
       objects.value[cardRandomIndexArr[i]].element = useElementStyle(objects.value[cardRandomIndexArr[i]].element, allPersonList.value[personRandomIndexArr[i]], cardRandomIndexArr[i], patternList.value, patternColor.value, cardColor.value, { width: cardSize.value.width, height: cardSize.value.height }, textSize.value, mod)
     }
-  }, 200)
+  }, 600)
 }
 // 监听键盘
 function listenKeyboard(e: KeyboardEvent) {
+  const isSpace = e.code === 'Space' || e.key === ' '
+  const isEscape = e.key === 'Escape' || e.code === 'Escape'
   // Let forms, dialogs and focused controls handle their own keyboard actions.
   if (e.defaultPrevented || e.repeat || document.querySelector('dialog[open]')
-    || (e.keyCode === 32 && e.target instanceof Element && e.target.closest('input, textarea, select, button, a, [contenteditable]:not([contenteditable="false"])'))) {
+    || (isSpace && e.target instanceof Element && e.target.closest('input, textarea, select, button, a, [contenteditable]:not([contenteditable="false"])'))) {
     return
   }
-  if (e.keyCode === 32)
+  if (isSpace) {
     e.preventDefault()
-  // 当不可操作时，仅允许空格/ESC 触发逻辑，其它按键忽略
-  if (e.keyCode !== 32 && e.keyCode !== 27 && !canOperate.value) {
+  }
+  if (isEscape && currentStatus.value === 3) {
+    quitLottery()
     return
   }
-  if (e.keyCode === 27 && currentStatus.value === 3) {
-    quitLottery()
-  }
-  if (e.keyCode !== 32) {
+  if (!isSpace) {
     return
   }
   switch (currentStatus.value) {
@@ -681,7 +719,12 @@ function cleanup() {
 
   if (controls.value) {
     controls.value.removeEventListener('change', render)
+    controls.value.removeEventListener('start', handleControlsStart)
+    controls.value.removeEventListener('end', handleControlsEnd)
     controls.value.dispose()
+  }
+  if (renderer.value?.domElement) {
+    renderer.value.domElement.remove()
   }
   //   移除所有事件监听
   window.removeEventListener('resize', onWindowResize)
@@ -693,7 +736,6 @@ function cleanup() {
 onMounted(() => {
   initTableData()
   init()
-  animation()
   containerRef.value!.style.color = textColor.value
   randomBallData()
   window.addEventListener('keydown', listenKeyboard)
@@ -710,7 +752,7 @@ onUnmounted(() => {
       class="pt-12 m-0 mb-12 font-mono tracking-wide text-center leading-12 header-title flex items-center justify-center gap-3"
       :style="{ fontSize: `${textSize * 1.5}px`, color: textColor }"
     >
-      <img src="/favicon.svg" alt="Luck" class="w-12 h-12">
+      <img :src="faviconUrl" alt="Luck" class="w-12 h-12">
       {{ topTitle }}
     </h2>
     <div class="flex gap-3">
@@ -734,10 +776,10 @@ onUnmounted(() => {
       <div v-if="currentStatus === 0 && tableData.length > 0" class="start">
         <button class="btn-start btn-enter" :disabled="!canOperate" @click="enterLottery">
           <strong>{{ t('button.enterLottery') }}</strong>
-          <div id="container-stars">
-            <div id="stars" />
+          <div class="container-stars">
+            <div class="stars" />
           </div>
-          <div id="glow">
+          <div class="glow">
             <div class="circle" />
             <div class="circle" />
           </div>
@@ -752,11 +794,11 @@ onUnmounted(() => {
       <div v-if="currentStatus === 1" class="start">
         <button class="btn-start" @click="startLottery">
           <strong>{{ t('button.start') }}</strong>
-          <div id="container-stars">
-            <div id="stars" />
+          <div class="container-stars">
+            <div class="stars" />
           </div>
 
-          <div id="glow">
+          <div class="glow">
             <div class="circle" />
             <div class="circle" />
           </div>
@@ -766,10 +808,10 @@ onUnmounted(() => {
       <div v-if="currentStatus === 2" class="start">
         <button class="btn-start btn-draw" @click="stopLottery">
           <strong>{{ t('button.selectLucky') }}</strong>
-          <div id="container-stars">
-            <div id="stars" />
+          <div class="container-stars">
+            <div class="stars" />
           </div>
-          <div id="glow">
+          <div class="glow">
             <div class="circle" />
             <div class="circle" />
           </div>
@@ -780,11 +822,11 @@ onUnmounted(() => {
         <div class="start">
           <button class="btn-start" @click="continueLottery">
             <strong>{{ t('button.continue') }}</strong>
-            <div id="container-stars">
-              <div id="stars" />
+            <div class="container-stars">
+              <div class="stars" />
             </div>
 
-            <div id="glow">
+            <div class="glow">
               <div class="circle" />
               <div class="circle" />
             </div>
@@ -794,11 +836,11 @@ onUnmounted(() => {
         <div class="start">
           <button class="btn-cancel" @click="quitLottery">
             <strong>{{ t('button.cancel') }}</strong>
-            <div id="container-stars">
-              <div id="stars" />
+            <div class="container-stars">
+              <div class="stars" />
             </div>
 
-            <div id="glow">
+            <div class="glow">
               <div class="circle" />
               <div class="circle" />
             </div>
@@ -874,7 +916,7 @@ onUnmounted(() => {
     background-clip: content-box, border-box;
 }
 
-#container-stars {
+.container-stars {
     position: absolute;
     z-index: -1;
     width: 100%;
@@ -894,7 +936,7 @@ strong {
     text-shadow: 0 0 4px white;
 }
 
-#glow {
+.glow {
     position: absolute;
     display: flex;
     width: 12rem;
@@ -916,7 +958,7 @@ strong {
     background: rgba(142, 81, 234, 0.704);
 }
 
-.btn-start:hover #container-stars {
+.btn-start:hover .container-stars {
     z-index: 1;
     background-color: #212121;
 }
@@ -936,14 +978,14 @@ strong {
     background: #FE53BB;
 }
 
-#stars {
+.stars {
     position: relative;
     background: transparent;
     width: 200rem;
     height: 200rem;
 }
 
-#stars::after {
+.stars::after {
     content: "";
     position: absolute;
     top: -10rem;
@@ -953,12 +995,12 @@ strong {
     animation: animStarRotate 90s linear infinite;
 }
 
-#stars::after {
+.stars::after {
     background-image: radial-gradient(#ffffff 1px, transparent 1%);
     background-size: 50px 50px;
 }
 
-#stars::before {
+.stars::before {
     content: "";
     position: absolute;
     top: 0;
@@ -968,7 +1010,7 @@ strong {
     animation: animStar 60s linear infinite;
 }
 
-#stars::before {
+.stars::before {
     background-image: radial-gradient(#ffffff 1px, transparent 1%);
     background-size: 50px 50px;
     opacity: 0.5;

@@ -2,7 +2,7 @@
 import markdownit from 'markdown-it'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import i18n from '@/locales/i18n'
+import { publicAssetUrl } from '@/utils/mediaStore'
 
 const md = markdownit()
 const { t } = useI18n()
@@ -12,7 +12,7 @@ const readmeError = ref('')
 
 async function readMd() {
   try {
-    const response = await fetch(`/${i18n.global.t('data.readmeName')}`)
+    const response = await fetch(publicAssetUrl(t('data.readmeName')))
     if (!response.ok) {
       throw new Error(`Unable to load README: ${response.status}`)
     }
@@ -51,39 +51,7 @@ onMounted(() => {
   </div>
 </template>
 
-<style>
-/* 确保在 dracula 主题下文字颜色正确 */
-html[data-theme="dracula"] .markdown-body {
-  color: #e6edf3 !important;
-}
-
-html[data-theme="dracula"] .markdown-body p,
-html[data-theme="dracula"] .markdown-body li,
-html[data-theme="dracula"] .markdown-body td,
-html[data-theme="dracula"] .markdown-body th,
-html[data-theme="dracula"] .markdown-body div,
-html[data-theme="dracula"] .markdown-body span {
-  color: #e6edf3 !important;
-}
-
-html[data-theme="dracula"] .markdown-body h1,
-html[data-theme="dracula"] .markdown-body h2,
-html[data-theme="dracula"] .markdown-body h3,
-html[data-theme="dracula"] .markdown-body h4,
-html[data-theme="dracula"] .markdown-body h5,
-html[data-theme="dracula"] .markdown-body h6 {
-  color: #e6edf3 !important;
-}
-
-html[data-theme="dracula"] .markdown-body a {
-  color: #2f81f7 !important;
-}
-
-html[data-theme="dracula"] .markdown-body code {
-  color: #e6edf3 !important;
-  background-color: rgba(110, 118, 129, 0.4) !important;
-}
-
+<style scoped>
 .admin-readme.markdown-body {
   width: 100%;
   color: inherit;

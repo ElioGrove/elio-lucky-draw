@@ -67,7 +67,7 @@ onUnmounted(() => document.removeEventListener('keydown', preventEscape))
 </script>
 
 <template>
-  <dialog id="my_modal_1" ref="separatedNumberRef" class="z-50 overflow-hidden border-none modal">
+  <dialog ref="separatedNumberRef" class="z-50 overflow-hidden border-none modal">
     <div class="overflow-hidden modal-box">
       <h3 class="pb-6 text-lg font-bold">
         {{ t('dialog.titleTip') }}
@@ -75,7 +75,7 @@ onUnmounted(() => document.removeEventListener('keydown', preventEscape))
       <p class="pb-8">
         {{ t('dialog.dialogSingleDrawLimit') }}
       </p>
-      <div v-if="props.totalNumber <= 100" class="flex justify-between px-3 text-center separated-number">
+      <div v-if="props.totalNumber <= 30" class="flex justify-between overflow-x-auto px-3 pt-6 text-center separated-number">
         <div
           v-for="item in props.totalNumber" :key="item"
           class="relative flex flex-col items-center cursor-pointer"

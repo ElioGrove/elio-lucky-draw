@@ -26,7 +26,7 @@ export function parsePersonWorkbook(buffer: ArrayBuffer) {
   const people = rows.map((row) => {
     const person: Record<string, unknown> = Object.create(null)
     for (const [key, value] of Object.entries(row)) {
-      if (key === '__proto__' || key === 'prototype')
+      if (key === '__proto__' || key === 'prototype' || key === 'constructor')
         continue
       person[Object.hasOwn(mapping, key) ? mapping[key] : key] = value
     }
@@ -40,8 +40,13 @@ export function parsePersonWorkbook(buffer: ArrayBuffer) {
 // Check actual expanded ZIP bytes before SheetJS allocates workbook structures.
 export async function checkWorkbookArchive(buffer: ArrayBuffer) {
   const view = new DataView(buffer)
-  if (view.byteLength < 4 || view.getUint32(0, true) !== 0x04034B50)
-    return // Legacy XLS is not ZIP.
+  if (view.byteLength < 8)
+    throw new Error('importInvalid')
+  const signature = view.getUint32(0, true)
+  if (signature === 0xE011CFD0 && view.getUint32(4, true) === 0xE11AB1A1)
+    return // Legacy OLE2/CFB XLS workbook.
+  if (signature !== 0x04034B50)
+    throw new Error('importInvalid')
   let end = view.byteLength - 22
   const lower = Math.max(0, end - 65535)
   while (end >= lower && view.getUint32(end, true) !== 0x06054B50) end--

@@ -2,6 +2,14 @@ import type { IPersonConfig } from '@/types/storeType'
 
 const omittedFields = new Set(['x', 'y', 'id', 'avatar', 'createTime', 'updateTime', 'prizeId'])
 const translatedFields = ['uid', 'name', 'department', 'identity', 'isWin', 'prizeName', 'prizeTime'] as const
+const FORMULA_PREFIX_RE = /^[\t\r\n]*[=+\-@]/
+
+export function sanitizeSpreadsheetCell(value: unknown): unknown {
+  if (typeof value === 'string' && FORMULA_PREFIX_RE.test(value)) {
+    return `'${value}`
+  }
+  return value
+}
 
 export function buildPersonExportRows(people: readonly IPersonConfig[], translate: (key: string) => string) {
   const columns = new Map(translatedFields.map(field => [field as string, translate(`data.${field === 'uid' ? 'number' : field}`)]))
@@ -15,7 +23,7 @@ export function buildPersonExportRows(people: readonly IPersonConfig[], translat
         else if (field === 'prizeName' || field === 'prizeTime') {
           value = value.join(',')
         }
-        return [columns.get(field) ?? field, value]
+        return [columns.get(field) ?? field, sanitizeSpreadsheetCell(value)]
       }),
   ))
 }

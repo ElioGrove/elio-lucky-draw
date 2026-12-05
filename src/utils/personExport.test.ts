@@ -52,4 +52,30 @@ describe('participant workbook export', () => {
     })
     expect(JSON.stringify(person)).toBe(before)
   })
+
+  it('neutralizes spreadsheet formula prefixes on exported cells', () => {
+    const person: IPersonConfig = {
+      id: 2,
+      uid: '=1+1',
+      name: '+CMD()',
+      department: '-2+3',
+      identity: '@SUM(A1)',
+      avatar: '',
+      isWin: false,
+      x: 1,
+      y: 1,
+      createTime: '',
+      updateTime: '',
+      prizeName: [],
+      prizeId: [],
+      prizeTime: [],
+    }
+    const rows = buildPersonExportRows([person], key => key)
+    expect(rows[0]).toMatchObject({
+      'data.number': '\'=1+1',
+      'data.name': '\'+CMD()',
+      'data.department': '\'-2+3',
+      'data.identity': '\'@SUM(A1)',
+    })
+  })
 })

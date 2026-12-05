@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import useStore from '@/store'
-import { restoreBackup, validateBackup } from './backup'
+import { createBestEffortBackup, restoreBackup, validateBackup } from './backup'
 import { getRecoveryData, safeConfigStorage } from './persistence'
 
 const db = vi.hoisted(() => new Map<string, Map<string, string>>())
@@ -88,6 +88,21 @@ describe('backup restoration and damaged storage', () => {
     expect(getRecoveryData().personConfig).toBe('{broken')
     expect(safeConfigStorage.getItem('personConfig')).not.toBeNull()
   })
+  it('falls back to a raw snapshot when current media is missing so restore is never deadlocked', async () => {
+    const backup = fixture()
+    backup.global.globalConfig.imageList.push({ id: 'missing', name: 'missing', url: 'Storage' })
+    const blob = await createBestEffortBackup(backup.global, backup.people, backup.prizes)
+    const text = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result))
+      reader.onerror = () => reject(reader.error)
+      reader.readAsText(blob)
+    })
+    const snapshot = JSON.parse(text)
+    expect(snapshot.format).toBe('luck-recovery-snapshot')
+    expect(snapshot.global).toEqual(backup.global)
+  })
+
   it('rolls back media and earlier configuration writes when persistence fails midway', async () => {
     const old = fixture()
     const next = fixture()

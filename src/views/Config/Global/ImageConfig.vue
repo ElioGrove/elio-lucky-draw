@@ -1,6 +1,5 @@
 <script setup lang='ts'>
 import type { IImage } from '@/types/storeType'
-import localforage from 'localforage'
 import { storeToRefs } from 'pinia'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -8,6 +7,7 @@ import ImageSync from '@/components/ImageSync/index.vue'
 import { useStorageFeedback } from '@/hooks/useStorageFeedback'
 import useStore from '@/store'
 import { readFileData } from '@/utils/file'
+import { imageDbStore } from '@/utils/mediaStore'
 
 const { t } = useI18n()
 const { storageError, busy, run } = useStorageFeedback()
@@ -18,9 +18,10 @@ const limitType = ref('image/*')
 const imgUploadToast = ref(0) // 0是不显示，1是成功，2是失败,3是不是图片
 const maxImageFileSize = 10 * 1024 * 1024
 let toastTimer: ReturnType<typeof setTimeout> | undefined
-const imageDbStore = localforage.createInstance({
-  name: 'imgStore',
-})
+
+function formatImageName(name: string): string {
+  return name.replace(/^\d+\+/, '')
+}
 async function handleFileChange(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
@@ -142,7 +143,7 @@ onUnmounted(() => clearTimeout(toastTimer))
                 <ImageSync :img-item="item" />
               </div>
             </div>
-            <span class="truncate font-medium" :title="item.name">{{ item.name }}</span>
+            <span class="truncate font-medium" :title="formatImageName(item.name)">{{ formatImageName(item.name) }}</span>
           </div>
           <button class="btn btn-error btn-outline btn-xs self-end sm:self-auto" :disabled="busy" @click="removeImage(item)">
             {{ t('button.delete') }}

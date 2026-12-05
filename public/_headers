@@ -6,5 +6,5 @@
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
 
-# Use the Workers Static Assets default revalidation policy. A missing asset can
-# otherwise receive the SPA fallback and be cached as immutable HTML for a year.
+# Use the default revalidation policy so a missing asset does not get cached
+# as immutable HTML when SPA fallback is active.

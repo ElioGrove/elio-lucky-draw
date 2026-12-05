@@ -1,56 +1,61 @@
-<!-- eslint-disable vue/no-parsing-error -->
 <script setup lang='ts'>
 import type { IPersonConfig } from '@/types/storeType'
 import { storeToRefs } from 'pinia'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import DaiysuiTable from '@/components/DaiysuiTable/index.vue'
-import i18n from '@/locales/i18n'
+import DaisyuiTable from '@/components/DaisyuiTable/index.vue'
 import useStore from '@/store'
+import { buildPersonExportRows } from '@/utils/personExport'
 
 const { t } = useI18n()
 const personConfig = useStore().personConfig
 
 const { getAlreadyPersonList: alreadyPersonList } = storeToRefs(personConfig)
-// const personList = ref<any[]>(
-//     alreadyPersonList
-// )
-
-// const deleteAll = () => {
-//     personConfig.deleteAllPerson()
-// }
 
 function handleMoveNotPerson(row: IPersonConfig) {
   personConfig.moveAlreadyToNot(row)
 }
 
-const tableColumnsList = [
+async function exportWinners() {
+  const data = buildPersonExportRows(alreadyPersonList.value, key => t(key))
+  if (data.length > 0) {
+    const XLSX = await import('xlsx')
+    const worksheet = XLSX.utils.json_to_sheet(data)
+    const workbook = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Sheet1')
+    XLSX.writeFile(workbook, 'winners.xlsx')
+  }
+}
+
+const tableColumnsList = computed(() => [
   {
-    label: i18n.global.t('data.number'),
+    label: t('data.number'),
     props: 'uid',
-    sort: true,
   },
   {
-    label: i18n.global.t('data.name'),
+    label: t('data.name'),
     props: 'name',
   },
   {
-    label: i18n.global.t('data.department'),
+    label: t('data.department'),
     props: 'department',
   },
   {
-    label: i18n.global.t('data.identity'),
+    label: t('data.identity'),
     props: 'identity',
   },
   {
-    label: i18n.global.t('data.prizeName'),
+    label: t('data.prizeName'),
     props: 'prizeName',
-    sort: true,
+    formatValue(row: IPersonConfig) {
+      return row.prizeName.join('、')
+    },
   },
   {
-    label: i18n.global.t('data.operation'),
+    label: t('data.operation'),
     actions: [
       {
-        label: i18n.global.t('data.removePerson'),
+        label: t('data.removePerson'),
         type: 'btn-info',
         onClick: (row: IPersonConfig) => {
           handleMoveNotPerson(row)
@@ -58,19 +63,26 @@ const tableColumnsList = [
       },
     ],
   },
-]
+])
 </script>
 
 <template>
   <div class="config-page">
     <div class="config-toolbar">
-      <div class="rounded-lg bg-base-100 px-3 py-2 text-sm shadow-sm">
+      <button
+        class="btn btn-accent btn-outline btn-sm"
+        :disabled="alreadyPersonList.length === 0"
+        @click="exportWinners"
+      >
+        {{ t('button.exportResult') }}
+      </button>
+      <div class="ml-auto rounded-lg bg-base-100 px-3 py-2 text-sm shadow-sm">
         <span class="text-base-content/60">{{ t('table.luckyPeopleNumber') }}</span>
         <strong class="ml-2 tabular-nums">{{ alreadyPersonList.length }}</strong>
       </div>
     </div>
     <section class="config-section">
-      <DaiysuiTable :table-columns="tableColumnsList" :data="alreadyPersonList" />
+      <DaisyuiTable :table-columns="tableColumnsList" :data="alreadyPersonList" />
     </section>
   </div>
 </template>

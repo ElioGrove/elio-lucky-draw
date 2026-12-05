@@ -2,11 +2,13 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { publicAssetUrl } from '@/utils/mediaStore'
 import { configRoutesChildren } from '../../router'
 
 const router = useRouter()
 const route = useRoute()
 const { t } = useI18n()
+const faviconUrl = publicAssetUrl('favicon.svg')
 
 const currentYear = computed(() => new Date().getFullYear())
 const menuList = computed(() => configRoutesChildren.filter(item => item.meta))
@@ -35,7 +37,7 @@ function handleMobileNavigation(event: Event) {
           type="button"
           @click="skip('/home')"
         >
-          <img src="/favicon.svg" alt="" class="h-9 w-9">
+          <img :src="faviconUrl" alt="" class="h-9 w-9">
           <span class="min-w-0">
             <strong class="block truncate text-base leading-tight">Luck</strong>
             <span class="block truncate text-xs text-base-content/60">{{ t('admin.backHome') }}</span>

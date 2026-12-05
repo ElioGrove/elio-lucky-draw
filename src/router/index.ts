@@ -100,7 +100,7 @@ export const configRoutesChildren = [
   },
 ]
 
-// 使用根路径路由配置（适用于 file 模式和 Cloudflare Workers 部署）
+// 使用根路径路由配置
 const rootRoutes = [
   {
     path: '/',
@@ -122,6 +122,10 @@ const rootRoutes = [
         children: configRoutesChildren,
       },
     ],
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    redirect: '/home',
   },
 ]
 const router = createRouter({

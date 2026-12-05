@@ -75,7 +75,7 @@ onMounted(() => {
 
 <template>
   <div class="flex items-center">
-    <dialog id="my_modal_1" ref="temporaryPrizeRef" class="border-none modal">
+    <dialog ref="temporaryPrizeRef" class="border-none modal">
       <div class="modal-box">
         <h3 class="text-lg font-bold">
           {{ t('dialog.titleTemporary') }}
@@ -160,7 +160,7 @@ onMounted(() => {
             </select>
           </label>
           <div class="mt-2 text-sm text-gray-500">
-            <p>说明：此选项用于在导入数据并设置好奖项之后，在抽奖过程中需要临时增加奖项的情况下使用。使用之前请测试流程，谢谢</p>
+            <p>{{ t('dialog.temporaryPrizeTip') }}</p>
           </div>
         </div>
         <p v-if="temporaryError" role="alert" class="text-error">
@@ -212,14 +212,14 @@ onMounted(() => {
           </div>
           <div class="flex flex-col gap-1 mr-2">
             <div class="tooltip tooltip-left" :data-tip="t('tooltip.edit')">
-              <div class="cursor-pointer hover:text-blue-400" @click="addTemporaryPrize">
+              <button type="button" class="cursor-pointer border-0 bg-transparent p-0 text-inherit hover:text-blue-400" :aria-label="t('tooltip.edit')" @click="addTemporaryPrize">
                 <svg-icon name="edit" />
-              </div>
+              </button>
             </div>
             <div class="tooltip tooltip-left" :data-tip="t('tooltip.delete')">
-              <div class="cursor-pointer hover:text-blue-400" @click="deleteTemporaryPrize">
+              <button type="button" class="cursor-pointer border-0 bg-transparent p-0 text-inherit hover:text-blue-400" :aria-label="t('tooltip.delete')" @click="deleteTemporaryPrize">
                 <svg-icon name="delete" />
-              </div>
+              </button>
             </div>
           </div>
         </div>
@@ -269,20 +269,24 @@ onMounted(() => {
           </ul>
           <div class="flex flex-col gap-3">
             <div class="tooltip tooltip-right" :data-tip="t('tooltip.prizeList')">
-              <div
-                class="flex items-center w-6 h-8 rounded-r-lg cursor-pointer prize-option bg-slate-500/50"
+              <button
+                type="button"
+                class="flex items-center w-6 h-8 rounded-r-lg border-0 cursor-pointer prize-option bg-slate-500/50 p-0 text-inherit"
+                :aria-label="t('tooltip.prizeList')"
                 @click="prizeShow = !prizeShow"
               >
                 <svg-icon name="arrow_left" class="w-full h-full" />
-              </div>
+              </button>
             </div>
             <div class="tooltip tooltip-right" :data-tip="t('tooltip.addActivity')">
-              <div
-                class="flex items-center w-6 h-8 rounded-r-lg cursor-pointer prize-option bg-slate-500/50"
+              <button
+                type="button"
+                class="flex items-center w-6 h-8 rounded-r-lg border-0 cursor-pointer prize-option bg-slate-500/50 p-0 text-inherit"
+                :aria-label="t('tooltip.addActivity')"
                 @click="addTemporaryPrize"
               >
                 <svg-icon name="add" class="w-full h-full" />
-              </div>
+              </button>
             </div>
           </div>
         </div>
@@ -290,13 +294,15 @@ onMounted(() => {
     </div>
 
     <transition name="prize-operate" :appear="true">
-      <div v-show="!prizeShow" class="tooltip tooltip-right" :data-tip="t('tooltip.prizeList')">
-        <div
-          class="flex items-center w-6 h-8 rounded-r-lg cursor-pointer prize-option bg-slate-500/50"
+      <div v-show="!prizeShow && !temporaryPrize.isShow" class="tooltip tooltip-right" :data-tip="t('tooltip.prizeList')">
+        <button
+          type="button"
+          class="flex items-center w-6 h-8 rounded-r-lg border-0 cursor-pointer prize-option bg-slate-500/50 p-0 text-inherit"
+          :aria-label="t('tooltip.prizeList')"
           @click="prizeShow = !prizeShow"
         >
           <svg-icon name="arrow_right" class="w-full h-full" />
-        </div>
+        </button>
       </div>
     </transition>
   </div>
@@ -342,13 +348,7 @@ onMounted(() => {
     height: 100%;
     background: linear-gradient(115deg, #4fcf70, #fad648, #a767e5, #12bcfe, #44ce7b);
     background-size: 25% 100%;
-    animation: an-at-keyframe-css-at-rule-that-translates-via-the-transform-property-the-background-by-negative-25-percent-of-its-width-so-that-it-gives-a-nice-border-animation_-We-use-the-translate-property-to-have-a-nice-transition-so-it_s-not-a-jerk-of-a-start-or-stop .75s linear infinite;
-    // animation-play-state: paused;
-    translate: -5% 0%;
-    transition: translate 0.25s ease-out;
-    animation-play-state: running;
-    transition-duration: 0.75s;
-    translate: 0% 0%;
+    animation: prize-border-flow 0.75s linear infinite;
 }
 
 .current-prize::after {
@@ -360,71 +360,29 @@ onMounted(() => {
     z-index: -1;
 }
 
-@keyframes an-at-keyframe-css-at-rule-that-translates-via-the-transform-property-the-background-by-negative-25-percent-of-its-width-so-that-it-gives-a-nice-border-animation_-We-use-the-translate-property-to-have-a-nice-transition-so-it_s-not-a-jerk-of-a-start-or-stop {
+@keyframes prize-border-flow {
     to {
         transform: translateX(-25%);
     }
 }
 
-@-webkit-keyframes slide-right {
-    0% {
-        -webkit-transform: translateX(0);
-        transform: translateX(0);
-    }
-
-    100% {
-        -webkit-transform: translateX(30px);
-        transform: translateX(30px);
-    }
-}
-
 @keyframes slide-right {
     0% {
-        -webkit-transform: translateX(-200px);
         transform: translateX(-200px);
     }
 
     100% {
-        -webkit-transform: translateX(0);
         transform: translateX(0);
-    }
-}
-
-@-webkit-keyframes slide-left {
-    0% {
-        -webkit-transform: translateX(0);
-        transform: translateX(0);
-    }
-
-    100% {
-        -webkit-transform: translateX(-100px);
-        transform: translateX(-100px);
     }
 }
 
 @keyframes slide-left {
     0% {
-        -webkit-transform: translateX(0);
         transform: translateX(0);
     }
 
     100% {
-        -webkit-transform: translateX(-400px);
         transform: translateX(-400px);
-    }
-}
-
-@-webkit-keyframes show-operate {
-    0% {
-        opacity: 0;
-    }
-
-    99% {
-        opacity: 0;
-    }
-
-    100% {
-        opacity: 1;
     }
 }
 
