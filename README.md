@@ -1,33 +1,34 @@
 # Luck
 
-基于 Vue 3 + Vite 的抽奖系统，支持人员管理、奖品配置等功能。
+基于 Vue 3 + TypeScript + Three.js 构建的纯前端开源抽奖系统。支持 3D 球面动画抽奖、Excel 名单导入导出、多奖项与分批抽取、主题与背景音乐自定义以及完整数据备份恢复。所有活动数据均保存在浏览器本地，无需后端服务，适合年会、活动、课堂等场景使用。
 
-## 技术栈
-
-- **框架**: Vue 3 + TypeScript
-- **构建工具**: Vite
-- **UI 框架**: Tailwind CSS + DaisyUI
-- **状态管理**: Pinia
-- **路由**: Vue Router
-- **国际化**: Vue I18n (支持中文/英文)
+> 本项目基于 [LOG1997/log-lottery](https://github.com/LOG1997/log-lottery) 二次开发与维护。
 
 ## 功能特性
 
-- **抽奖功能**: 支持多种奖项配置，随机公平抽奖
-- **人员管理**: Excel 模板导入/导出，人员信息管理
-- **奖品配置**: 灵活的奖品设置，支持图片上传
-- **界面定制**: 主题切换、颜色配置、图案设置
-- **音乐管理**: 支持音乐上传和播放控制
-- **响应式设计**: 适配不同屏幕尺寸
-- **多语言支持**: 中文/英文切换
-- **数据持久化**: 本地存储，数据不丢失
+- **3D 动画与公平抽奖**：基于 Three.js (CSS3D) 呈现网格与 3D 球面过渡动画；使用浏览器 `crypto.getRandomValues` 无偏不放回随机抽样，支持空格 / Esc 快捷键操作。
+- **人员管理**：支持 Excel（`.xlsx` / `.xls`）模板下载、后台 Web Worker 安全校验导入及完整名单导出；支持中奖人员移回未中奖池并自动回滚奖项进度。
+- **灵活奖项配置**：支持多奖项排序、全员参与模式、分批抽取设置以及抽奖过程中新增临时奖项。
+- **界面与图案定制**：支持多种 DaisyUI 主题切换、标题/卡片/文字/中奖颜色与尺寸调整、高亮图案自定义及自定义背景图。
+- **背景音乐管理**：内置 11 首按需加载的默认音频，支持上传本地音频、音量调节、静音与切歌控制。
+- **数据备份与容错**：所有配置存储在 `localStorage`，上传的图片和音频存储在 `IndexedDB`；提供完整备份导出/恢复，以及异常本地数据的保留与导出。
+- **多语言支持**：内置简体中文与英文界面切换。
 
-## 开发
+## 技术栈
+
+- **前端框架**：Vue 3 + TypeScript
+- **构建与测试**：Vite + Vitest + ESLint
+- **UI 与样式**：Tailwind CSS + DaisyUI
+- **3D 动画与特效**：Three.js (`three-css3d`) + `@tweenjs/tween.js` + `canvas-confetti` + `sparticles`
+- **状态与路由**：Pinia (`pinia-plugin-persist`) + Vue Router + Vue I18n
+- **数据处理与校验**：SheetJS (`xlsx`，离线固定在 `vendor/`) + Zod + LocalForage + DOMPurify
+
+## 本地开发
 
 ### 环境要求
 
-- Node.js 22.23.4（`.node-version` 固定的安全补丁版）；也支持 24.22.1+ 或 26.12.1+，须满足 `package.json` 的 engines 范围
-- pnpm 11.8.0（与 package.json 的 packageManager 一致）
+- **Node.js**：`22.23.4`（与 `.node-version` 一致），或满足 `package.json` `engines` 要求的 `24.22.1+` / `26.12.1+`
+- **pnpm**：`11.8.0`（与 `package.json` 的 `packageManager` 一致）
 
 ### 安装依赖
 
@@ -35,186 +36,86 @@
 pnpm install --frozen-lockfile
 ```
 
-### 开发运行
+### 启动开发服务器
 
 ```bash
 pnpm dev
 ```
 
-开发服务器将在 `http://localhost:6719` 启动
+默认监听 `http://localhost:6719`。
 
-### 构建
+### 常用命令
 
-#### 标准构建（用于 Web 部署）
+```bash
+# 代码规范检查、单元测试、类型检查与生产构建
+pnpm check
+
+# 单独运行 Lint / 测试 / 本地预览
+pnpm lint
+pnpm test
+pnpm preview
+```
+
+## 构建与部署
+
+### 标准 Web 构建
 
 ```bash
 pnpm build
 ```
 
-构建产物将输出到 `dist` 目录
+构建产物默认输出到 `dist/` 目录，可直接部署至任意静态网站托管平台或 Web 服务器（如 Nginx、Caddy、GitHub Pages、Vercel、Netlify 等）。
+
+- **SPA 路由回退**：标准构建使用 Vue Router History 模式，部署时需将未匹配静态资源的路径回退到 `index.html`。
+- **子路径部署**：默认 `base` 为 `/`。若需部署到子路径（如 `/lucky-draw/`），请同步调整 `vite.config.ts` 中的 `base` 配置。
+- **数据存储**：本项目为纯前端静态应用，不依赖后端 API 或数据库；活动配置、人员名单及上传的媒体文件均仅保存在访问者浏览器本地，不提供跨设备同步。
+
+### 离线单文件/本地目录构建
 
 ```bash
-pnpm check
+pnpm build:file
 ```
 
-执行代码规范检查、自动化测试、类型检查和标准生产构建。
-
-需要离线构建时仍可使用 `pnpm build:file`，产物输出到 `dist-file`；Cloudflare 部署使用标准构建。
-
-本项目 fork 自 https://github.com/LOG1997/log-lottery
-
-## 部署
-
-### 当前生产环境：Cloudflare Pages
-
-生产站点为 `https://luck.thus.chat`，对应 Pages 项目 `elio-lucky-draw`，已连接本仓库。向 `main` 推送会触发现有 Cloudflare Pages 构建；以 GitHub 的 `Cloudflare Pages` 检查成功为发布完成依据。构建命令为 `pnpm build`，产物目录为 `dist`。
-
-Pages 在没有顶层 `404.html` 时默认提供 SPA 回退，无需额外的全路径 `_redirects` 重写。保留 `public/_headers` 中的安全头和默认缓存策略。不要把下述 Workers 部署命令当作更新现有 Pages 项目的命令。
-
-### 可选部署：Cloudflare Workers Static Assets
-
-仓库另提供 `wrangler.jsonc`，可将 Vite 的 `dist` 目录作为 Workers Static Assets 部署，并为 Vue Router 启用 SPA fallback。Wrangler 已作为项目开发依赖安装，无需全局安装；此配置不会管理现有 Pages 项目。
-
-Cloudflare 构建的 Node.js 版本已通过 `.node-version` 固定为 `22.23.4`，包含 2026-10-21 的安全修复；若控制台配置了 `NODE_VERSION`，也应设置为该版本以避免覆盖文件配置。
-
-1. **安装依赖并登录 Cloudflare**
-   ```bash
-   pnpm install --frozen-lockfile
-   pnpm exec wrangler login
-   ```
-
-2. **本地预览 Cloudflare 路由行为**
-   ```bash
-   pnpm build
-   pnpm preview:cloudflare
-   ```
-
-3. **构建并部署**
-   ```bash
-   pnpm deploy
-   ```
-
-#### 重要配置说明
-
-**1. Base 路径配置**
-
-当前 `vite.config.ts` 中，非 file 模式的 base 路径是 `/`。
-
-**如果部署到 Cloudflare Workers 的根路径（推荐）：**
-- 当前配置已正确：`base: mode === 'file' ? './' : '/'`
-
-**如果部署到子路径（如 `/log-lottery/`）：**
-- 需要修改 `vite.config.ts` 中的 base 配置为 `/log-lottery/`
-- 或者使用自定义域名，然后保持为 `/`
-
-**2. Vue Router 配置**
-
-项目使用 Vue Router History 模式。`wrangler.jsonc` 中的 `not_found_handling: "single-page-application"` 会把未知的页面导航交给 `index.html`，无需额外 Worker 代码。
-
-SheetJS 依赖按官方建议固定在 `vendor/xlsx-0.20.3.tgz`，避免部署构建依赖外部 CDN，并由锁文件记录完整性。
-
-**3. 数据存储**
-
-当前项目为前端静态应用，活动配置及人员名单存储在访问者浏览器中，上传的图片和音乐存储在 IndexedDB。Cloudflare 托管静态资源，不提供活动数据的跨设备同步；不需要后端 API 服务。
-
-#### 自定义域名与持续部署
-
-可在 Workers 项目的 Settings → Domains & Routes 添加自定义域名。使用 Cloudflare Builds 或外部 CI 时，构建命令为 `pnpm build`，部署命令为 `pnpm exec wrangler deploy`。
-
-#### 注意事项
-
-1. **构建命令**: 确保使用 `pnpm build` 或 `npm run build`（不是 `build:file`）
-2. **输出目录**: 确保是 `dist`（不是 `dist-file`）
-3. **依赖安装**: CI 使用 `pnpm install --frozen-lockfile`，确保部署可复现
-4. **配置文件**: 修改 `wrangler.jsonc` 后先执行 `pnpm preview:cloudflare` 验证
-
-#### 故障排除
-
-**构建失败**
-- 检查构建命令是否正确
-- 检查 Node 版本是否兼容
-- 查看构建日志中的错误信息
-
-**路由 404 错误**
-- 检查 `wrangler.jsonc` 的 `assets.directory` 和 `not_found_handling`
-- 检查 Vue Router 的 base 配置
+产物输出到 `dist-file/` 目录，使用 Hash 路由与相对路径（`./`），适合无 Web 服务器的离线环境使用。
 
 ## 项目结构
 
-```
-luck/
-├── public/              # 静态资源
-│   ├── images/         # 图片资源
-│   ├── _headers        # Cloudflare 安全头和静态资源缓存规则
-│   └── favicon.svg     # 网站图标
+```text
+.
+├── public/                 # 静态资源（默认奖项图片、应用内操作说明等）
+│   ├── images/
+│   ├── favicon.svg
+│   ├── readme-zhCn.md
+│   └── readme-en.md
 ├── src/
-│   ├── assets/       # 资源文件
-│   ├── components/   # 组件
-│   ├── hooks/        # 组合式函数
-│   ├── layout/       # 布局组件
-│   ├── locales/      # 国际化文件
-│   ├── router/       # 路由配置
-│   ├── store/        # 状态管理
-│   ├── utils/        # 工具函数
-│   ├── views/        # 页面组件
-│   └── workers/      # Excel 导入后台线程
-├── vendor/           # 固定版本的 SheetJS 安装包
-├── wrangler.jsonc    # Cloudflare Workers Static Assets 配置
-└── vite.config.ts    # Vite 配置
+│   ├── assets/             # 内置音频与图片资源
+│   ├── components/         # 通用组件（音乐播放、备份恢复、表格、分批弹窗等）
+│   ├── constants/          # 全局默认常量
+│   ├── hooks/              # 组合式函数
+│   ├── icons/              # SVG 图标（构建时内联为 Sprite）
+│   ├── layout/             # 页面布局
+│   ├── locales/            # 中英文国际化文案
+│   ├── router/             # 路由配置
+│   ├── store/              # Pinia 状态管理与默认数据
+│   ├── types/              # TypeScript 类型定义
+│   ├── utils/              # 随机抽样、校验、导入导出、备份与存储封装
+│   ├── views/              # 首页抽奖与后台配置页面
+│   └── workers/            # Excel 导入校验 Web Worker
+├── vendor/                 # 离线固定的 SheetJS 安装包
+└── vite.config.ts          # Vite 构建与 Vitest 配置
 ```
 
-## 使用说明
+## 使用与数据限制说明
 
-默认的 11 首音乐随项目一起部署到 Cloudflare，点击播放后才加载音频，不依赖外部音乐网站。旧版默认音乐地址会自动转换为内置音频，上传音乐仍保存在本机。暂停后继续播放会保留进度，播放失败时会显示可关闭的提示；也可在“音乐管理”上传自己的音频。内置音乐来源及文件说明见 `src/assets/audio/README.md`。
+- **背景音乐**：内置 11 首音乐随静态资源打包，点击播放后才按需加载，不依赖外部音频站点；旧版默认音频链接会自动迁移至内置音频。音量调节（0–100%）与静音偏好保存在当前浏览器。自行添加的音乐仅存入本机 `IndexedDB`，不使用 Cookie，也不会上传到任何服务器。“删除全部”会清空歌单及本地上传音乐，点击“重置”可恢复内置 11 首音乐（同时移除自行添加的音乐，保留音量偏好）。内置音频文件说明见 `src/assets/audio/README.md`。
+- **人员名单与导入限制**：人员与中奖列表默认每页展示 50 条（可切换 25 / 100 条），导出始终包含完整名单。Excel 导入在后台线程校验，上限为 **10 MB 文件体积、20,000 人、50 列及 50 MB 解压内容**，超时或校验失败不会修改现有名单。替换现有名单前会二次确认，并同步清空原中奖历史与奖项进度。
+- **奖项与界面参数限制**：中奖人数范围为 `1–20,000` 的整数且不可少于已抽人数；列数 `1–100`、卡片尺寸 `20–1,000`、文字大小 `8–200` 均仅接受整数。修改奖项人数保留总抽取进度；未完成临时奖项优先抽取，完成后自动回到正常奖项列表。
+- **备份、恢复与异常保护**：在“界面设置”底部的“备份与恢复”中，可导出/恢复包含名单、中奖历史、奖项、界面设置及上传媒体的完整备份（单文件上限 **200 MB**）。恢复前会进行格式校验与二次确认，并自动下载一份当前状态备份；写入失败时会尝试回滚旧数据。若本地配置损坏，系统将回退至默认值并保留原始异常数据供导出排查，不会清除其他站点数据。浏览器清理站点数据会一并移除本机活动数据，建议重要活动提前导出备份。
 
-“音乐管理”支持 0–100% 音量调节及静音，偏好保存在当前浏览器。自行添加的音乐仅存入本机 IndexedDB，不使用 Cookie，也不会上传到 Cloudflare。“删除全部”会清空本机歌单及自行添加的音乐；之后点击“重置”可恢复内置 11 首音乐。重置同样会移除自行添加的音乐，但保留音量偏好。
-
-人员与中奖列表默认每页 50 条，可切换为 25 或 100 条；导出仍包含完整名单。Excel 导入在后台检查，上限为 10 MB、20,000 人、50 列和 50 MB 解压内容，处理超时或校验失败不会替换名单。替换现有名单需确认，并清空原中奖历史及奖项进度。
-
-中奖人数为 1–20,000 的整数，调整人数不能少于已抽人数。列数为 1–100，卡片尺寸为 20–1,000，文字大小为 8–200，均只接受整数。修改奖项人数保留总抽取进度；已完成临时奖项回到正常奖项，未完成临时奖项优先。
-
-界面设置底部的“备份与恢复”可导出名单、中奖历史、奖项、界面配置及上传的图片和音乐。恢复文件上限为 200 MB；恢复前会校验并要求确认，下载当前完整备份，再覆盖当前活动。写入失败会尝试恢复旧值。请保管备份文件，浏览器清理站点数据也会移除本机活动。
-
-损坏的本地配置会暂用默认值，原始异常数据在覆盖前另存保留，可导出用于恢复；不会清除浏览器其他站点的数据。媒体操作失败时可重试，列表不会先行移除失败项。
-
-设置菜单中的“点赞捐赠”提供本项目 GitHub 链接，可通过 Star / Fork 支持项目，也可使用微信二维码自愿捐赠，支持项目持续维护。二维码显示宽度最多 280 像素，并适配小屏幕。
-
-详细的使用说明请查看应用内的"操作说明"页面，或查看 `public/readme-zhCn.md` 和 `public/readme-en.md`
+更多操作步骤与快捷键说明，请查看应用内“操作说明”页面，或阅读 [public/readme-zhCn.md](public/readme-zhCn.md) / [public/readme-en.md](public/readme-en.md)。
 
 ## 许可证
 
-MIT License
+代码基于 [MIT License](LICENSE) 开源。
 
-<!-- cloudflare-git-config:start -->
-## Cloudflare Git 集成建议配置
-
-核对日期：2026-10-26。
-
-使用 **Cloudflare Pages / GitHub**，连接 `ElioGrove/elio-lucky-draw`。
-
-| 配置项 | 建议值 |
-| --- | --- |
-| Pages 项目名称 | `elio-lucky-draw` |
-| 生产分支 | `main` |
-| 根目录 | `/`（仓库根目录） |
-| 框架预设 | None；按下面的构建命令和产物路径填写 |
-| 构建命令 | `pnpm build` |
-| 构建输出目录 | `dist` |
-| 部署命令 | 无需填写，Pages 在构建后自动上传产物与 Functions |
-| 启用预览构建 | 建议启用，非 main 分支自动生成预览 |
-| 预览命令 | 无需填写；Pages 使用同一构建命令 |
-| 构建监视路径 | 包含 `*`，排除项留空；确保空提交可触发验证 |
-
-构建变量：`NODE_VERSION=22.23.4`、`PNPM_VERSION=11.8.0`。依赖由 Pages 按锁文件自动安装，勿设置 `SKIP_DEPENDENCY_INSTALL`。
-
-无需运行时变量、Secret 或存储绑定。
-
-生产自定义域名：`luck.thus.chat`。原有默认域名 `luck-thus-chat.pages.dev` 保留；项目更名不会自动更换已分配的 pages.dev 子域。以自定义域名作为公开入口。
-
-预览环境的变量、Secret 和绑定需独立配置；不要直接复制生产存储到可写的预览。
-
-部署验证：推送 `main` 后，在 Pages → Deployments 找到同一提交 SHA，确认 build/deploy 均为 success；再访问自定义域名。可用 `git commit --allow-empty -m "chore: verify Cloudflare Git deployment"` 后 `git push origin main` 验证 Git 集成。
-
-参考：[Pages Git 集成](https://developers.cloudflare.com/pages/configuration/git-integration/)、[构建配置](https://developers.cloudflare.com/pages/configuration/build-configuration/)。
-
-<!-- cloudflare-git-config:end -->
+> 说明：项目内置的第三方音频素材沿用自上游项目，不在本仓库代码 MIT 许可证授权范围内，详情见 `src/assets/audio/README.md`。
