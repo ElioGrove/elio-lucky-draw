@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { Material } from 'three'
+import type { Options as ConfettiOptions } from 'canvas-confetti'
+import type { BufferGeometry, Material, Texture } from 'three'
 import type { IPersonConfig } from '@/types/storeType'
 import * as TWEEN from '@tweenjs/tween.js'
 import confetti from 'canvas-confetti'
@@ -13,7 +14,6 @@ import { useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
 import StarsBackground from '@/components/StarsBackground/index.vue'
 import { useElementPosition, useElementStyle } from '@/hooks/useElement'
-import i18n from '@/locales/i18n'
 import useStore from '@/store'
 import { filterData, selectCard } from '@/utils'
 import { rgba } from '@/utils/color'
@@ -36,35 +36,35 @@ const { getAllPersonList: allPersonList, getNotPersonList: notPersonList, getNot
 } = storeToRefs(personConfig)
 const { getCurrentPrize: currentPrize } = storeToRefs(prizeConfig)
 const { getTopTitle: topTitle, getCardColor: cardColor, getPatterColor: patternColor, getPatternList: patternList, getTextColor: textColor, getLuckyColor: luckyColor, getCardSize: cardSize, getTextSize: textSize, getRowCount: rowCount, getBackground: homeBackground, getIsShowAvatar: isShowAvatar } = storeToRefs(globalConfig)
-const tableData = ref<any[]>([])
+const tableData = ref<IPersonConfig[]>([])
 const currentStatus = ref(0) // 0初始，1准备，2抽奖中，3结果，4回位中
 const ballRotationY = ref(0)
 const containerRef = ref<HTMLElement>()
 const canOperate = ref(true)
 const cameraZ = ref(3000)
-const animationFrameId = ref<any>(null)
+const animationFrameId = ref<number | null>(null)
 
 // Three.js owns these mutable objects; avoid deep Vue proxies in every frame.
-const scene = shallowRef()
-const camera = shallowRef()
-const renderer = shallowRef()
-const controls = shallowRef()
-const objects = shallowRef<any[]>([])
+const scene = shallowRef<Scene | null>(null)
+const camera = shallowRef<PerspectiveCamera | null>(null)
+const renderer = shallowRef<CSS3DRenderer | null>(null)
+const controls = shallowRef<TrackballControls | null>(null)
+const objects = shallowRef<CSS3DObject[]>([])
 interface TargetType {
-  table: any[]
-  sphere: any[]
+  table: Object3D[]
+  sphere: Object3D[]
 }
 const targets: TargetType = {
   table: [],
   sphere: [],
 }
 
-const luckyTargets = ref<any[]>([])
+const luckyTargets = ref<IPersonConfig[]>([])
 const luckyCardList = ref<number[]>([])
 const luckyCount = ref(10)
 const personPool = ref<IPersonConfig[]>([])
 
-const intervalTimer = ref<any>(null)
+const intervalTimer = ref<ReturnType<typeof setInterval> | null>(null)
 const confettiFrameIds = new Set<number>()
 let disposed = false
 let controlsActive = false
@@ -112,7 +112,7 @@ function init() {
 
   const tableLen = tableData.value.length
   for (let i = 0; i < tableLen; i++) {
-    let element = document.createElement('div')
+    let element: HTMLElement = document.createElement('div')
     element.className = 'element-card'
 
     const number = document.createElement('div')
@@ -211,7 +211,7 @@ function init() {
   render()
 }
 
-function transform(targets: any[], duration: number) {
+function transform(targets: Object3D[], duration: number) {
   TWEEN.removeAll()
   // Restore winner card styles once, rather than from every card's callback.
   for (const cardIndex of luckyCardList.value) {
@@ -253,6 +253,8 @@ function transform(targets: any[], duration: number) {
   })
 }
 function onWindowResize() {
+  if (!camera.value || !renderer.value)
+    return
   const width = window.innerWidth
   const height = window.innerHeight * 0.9
   camera.value.aspect = width / height
@@ -305,6 +307,10 @@ function rollBall(rotateY: number, duration: number) {
   TWEEN.removeAll()
 
   return new Promise((resolve) => {
+    if (!scene.value) {
+      resolve('')
+      return
+    }
     scene.value.rotation.y = 0
     ballRotationY.value = Math.PI * rotateY * 1000
     const rotateObj = new TWEEN.Tween(scene.value.rotation)
@@ -331,7 +337,10 @@ function rollBall(rotateY: number, duration: number) {
 }
 // 将视野转回正面
 function resetCamera() {
-  new TWEEN.Tween(camera.value.position)
+  if (!camera.value)
+    return
+  const activeCamera = camera.value
+  new TWEEN.Tween(activeCamera.position)
     .to(
       {
         x: 0,
@@ -342,7 +351,7 @@ function resetCamera() {
     )
     .start()
     .onComplete(() => {
-      new TWEEN.Tween(camera.value.rotation)
+      new TWEEN.Tween(activeCamera.rotation)
         .to(
           {
             x: 0,
@@ -354,13 +363,13 @@ function resetCamera() {
         .start()
         .onComplete(() => {
           // camera.value.lookAt(scene.value.position)
-          camera.value.position.y = 0
-          camera.value.position.x = 0
-          camera.value.position.z = 3000
-          camera.value.rotation.x = 0
-          camera.value.rotation.y = 0
-          camera.value.rotation.z = -0
-          controls.value.reset()
+          activeCamera.position.y = 0
+          activeCamera.position.x = 0
+          activeCamera.position.z = 3000
+          activeCamera.rotation.x = 0
+          activeCamera.rotation.y = 0
+          activeCamera.rotation.z = -0
+          controls.value?.reset()
         })
       ensureAnimating()
     })
@@ -368,7 +377,7 @@ function resetCamera() {
 }
 
 function render() {
-  if (renderer.value) {
+  if (renderer.value && scene.value && camera.value) {
     renderer.value.render(scene.value, camera.value)
   }
 }
@@ -409,7 +418,7 @@ function startLottery() {
   // 验证是否已抽完全部奖项
   if (!currentPrize.value?.isShow || currentPrize.value.isUsed) {
     toast.open({
-      message: i18n.global.t('error.personIsAllDone'),
+      message: t('error.personIsAllDone'),
       type: 'warning',
       position: 'top-right',
       duration: 10000,
@@ -419,14 +428,14 @@ function startLottery() {
   }
   const drawCount = getDrawCount(currentPrize.value, objects.value.length)
   if (drawCount <= 0) {
-    toast.open({ message: i18n.global.t('error.invalidDraw'), type: 'warning', position: 'top-right' })
+    toast.open({ message: t('error.invalidDraw'), type: 'warning', position: 'top-right' })
     return
   }
   personPool.value = currentPrize.value.isAll ? notThisPrizePersonList.value : notPersonList.value
   // 验证抽奖人数是否还够
   if (personPool.value.length < currentPrize.value.count - currentPrize.value.isUsedCount) {
     toast.open({
-      message: i18n.global.t('error.personNotEnough'),
+      message: t('error.personNotEnough'),
       type: 'warning',
       position: 'top-right',
       duration: 10000,
@@ -440,7 +449,7 @@ function startLottery() {
 
   toast.open({
     // message: `现在抽取${currentPrize.value.name} ${leftover}人`,
-    message: escapeHtml(i18n.global.t('error.startDraw', { count: currentPrize.value.name, leftover })),
+    message: escapeHtml(t('error.startDraw', { count: currentPrize.value.name, leftover })),
     type: 'default',
     position: 'top-right',
     duration: 8000,
@@ -589,7 +598,7 @@ function confettiFire() {
     startVelocity: 45,
   })
 }
-function centerFire(particleRatio: number, opts: any) {
+function centerFire(particleRatio: number, opts: ConfettiOptions) {
   const count = 200
   confetti({
     origin: { y: 0.7 },
@@ -600,6 +609,7 @@ function centerFire(particleRatio: number, opts: any) {
 
 function setDefaultPersonList() {
   personConfig.setDefaultPersonList()
+  personConfig.updatePersonLayout(globalConfig.getRowCount)
   prizeConfig.resetDrawProgress()
   // 刷新页面
   window.location.reload()
@@ -684,25 +694,30 @@ function cleanup() {
     animationFrameId.value = null
   }
   //   animationRunning.value = false
-  clearInterval(intervalTimer.value)
-  intervalTimer.value = null
+  if (intervalTimer.value !== null) {
+    clearInterval(intervalTimer.value)
+    intervalTimer.value = null
+  }
   if (scene.value) {
-    scene.value.traverse((object: Object3D) => {
-      if ((object as any).material) {
-        if (Array.isArray((object as any).material)) {
-          (object as any).material.forEach((material: Material) => {
-            material.dispose()
-          })
+    interface DisposableObject extends Object3D {
+      material?: Material | Material[]
+      geometry?: BufferGeometry
+      texture?: Texture
+    }
+    scene.value.traverse((object: DisposableObject) => {
+      if (object.material) {
+        if (Array.isArray(object.material)) {
+          object.material.forEach(material => material.dispose())
         }
         else {
-          (object as any).material.dispose()
+          object.material.dispose()
         }
       }
-      if ((object as any).geometry) {
-        (object as any).geometry.dispose()
+      if (object.geometry) {
+        object.geometry.dispose()
       }
-      if ((object as any).texture) {
-        (object as any).texture.dispose()
+      if (object.texture) {
+        object.texture.dispose()
       }
     })
     scene.value.clear()

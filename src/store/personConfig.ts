@@ -21,13 +21,11 @@ export const usePersonConfig = defineStore('person', {
       return state.personConfig.allPersonList
     },
     // 获取未获此奖的人员名单
-    getNotThisPrizePersonList(state: any) {
+    getNotThisPrizePersonList(state) {
       const currentPrize = usePrizeConfig().prizeConfig.currentPrize
-      const data = state.personConfig.allPersonList.filter((item: IPersonConfig) => {
+      return state.personConfig.allPersonList.filter((item: IPersonConfig) => {
         return !item.prizeId.includes(String(currentPrize.id))
       })
-
-      return data
     },
     // 获取已中奖人员名单
     getAlreadyPersonList(state) {
@@ -94,16 +92,10 @@ export const usePersonConfig = defineStore('person', {
       if (!stored)
         return
       const prizeIds = [...stored.prizeId]
-      for (let i = 0; i < this.personConfig.allPersonList.length; i++) {
-        if (person.id === this.personConfig.allPersonList[i].id) {
-          this.personConfig.allPersonList[i].isWin = false
-          this.personConfig.allPersonList[i].prizeName = []
-          this.personConfig.allPersonList[i].prizeTime = []
-          this.personConfig.allPersonList[i].prizeId = []
-
-          break
-        }
-      }
+      stored.isWin = false
+      stored.prizeName = []
+      stored.prizeTime = []
+      stored.prizeId = []
       this.personConfig.alreadyPersonList = this.personConfig.alreadyPersonList.filter((item: IPersonConfig) =>
         item.id !== person.id,
       )
@@ -129,8 +121,7 @@ export const usePersonConfig = defineStore('person', {
 
     // 删除所有人员
     resetPerson() {
-      this.personConfig.allPersonList = []
-      this.personConfig.alreadyPersonList = []
+      this.deleteAllPerson()
     },
     // 重置已中奖人员
     resetAlreadyPerson() {

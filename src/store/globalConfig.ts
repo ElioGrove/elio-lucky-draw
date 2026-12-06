@@ -23,7 +23,7 @@ export function createDefaultGlobalConfig() {
       language: browserLanguage,
       theme: {
         name: 'dracula',
-        detail: { primary: '#0f5fd3' },
+        detail: { primary: '#0f5fd3' } as Record<string, unknown>,
         cardColor: '#ff79c6',
         cardWidth: 140,
         cardHeight: 200,
@@ -138,7 +138,7 @@ export const useGlobalConfig = defineStore('global', {
       this.globalConfig.topTitle = topTitle
     },
     // 设置主题
-    setTheme(theme: any) {
+    setTheme(theme: { name: string, detail: Record<string, unknown> }) {
       const { name, detail } = theme
       this.globalConfig.theme.name = name
       this.globalConfig.theme.detail = detail
@@ -253,7 +253,7 @@ export const useGlobalConfig = defineStore('global', {
       i18n.global.locale.value = language
     },
     // 设置背景图片
-    setBackground(background: any) {
+    setBackground(background: Partial<IImage>) {
       this.globalConfig.theme.background = background
     },
     // 重置所有配置

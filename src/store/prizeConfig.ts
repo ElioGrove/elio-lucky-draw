@@ -9,9 +9,10 @@ function clone<T>(val: T): T {
 }
 
 export function createDefaultPrizeConfig() {
+  const prizeList = clone(defaultPrizeList)
   return {
-    prizeList: clone(defaultPrizeList),
-    currentPrize: clone(defaultCurrentPrize),
+    prizeList,
+    currentPrize: prizeList[0] ?? clone(defaultCurrentPrize),
     temporaryPrize: clone(defaultTemporaryPrize),
   }
 }

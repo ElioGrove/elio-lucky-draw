@@ -3,15 +3,12 @@ import { createPinia } from 'pinia'
 // pinia持久化
 import piniaPluginPersist from 'pinia-plugin-persist'
 import { createApp } from 'vue'
-import VueDOMPurifyHTML from 'vue-dompurify-html'
 import svgIcon from '@/components/SvgIcon/index.vue'
 import i18n from '@/locales/i18n'
-// svg全局组件// 路由
+// 路由
 import router from '@/router'
 import App from './App.vue'
-// 全局svg组件
 import './style.css'
-import './style/markdown.css'
 import './style/style.scss'
 
 const app = createApp(App)
@@ -19,4 +16,4 @@ const pinia = createPinia()
 pinia.use(piniaPluginPersist)
 
 app.component('svg-icon', svgIcon)
-app.use(router).use(VueDOMPurifyHTML).use(pinia).use(i18n).mount('#app')
+app.use(router).use(pinia).use(i18n).mount('#app')

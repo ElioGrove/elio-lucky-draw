@@ -9,8 +9,8 @@ import ConfirmDialog from '@/components/ConfirmDialog/index.vue'
 import ImageSync from '@/components/ImageSync/index.vue'
 import EditSeparateDialog from '@/components/NumberSeparate/EditSeparateDialog.vue'
 import { usePrizeBatchEditor } from '@/hooks/usePrizeBatchEditor'
-import i18n from '@/locales/i18n'
 import useStore from '@/store'
+import { formatMediaName } from '@/utils/mediaStore'
 import { isDrawablePrize, isIntegerInRange, numericLimits } from '@/utils/validation'
 
 const { t } = useI18n()
@@ -44,10 +44,6 @@ const hasQuotaShortage = computed(() =>
   allPersonList.value.length > 0 && nonAllRemainingSlots.value > notPersonList.value.length,
 )
 
-function formatImageName(name: string): string {
-  return name.replace(/^\d+\+/, '')
-}
-
 function createPrizeId(): string {
   return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
     ? crypto.randomUUID()
@@ -57,7 +53,7 @@ function createPrizeId(): string {
 function addPrize() {
   const defaultPrizeConfig: IPrizeConfig = {
     id: createPrizeId(),
-    name: i18n.global.t('data.prizeName'),
+    name: t('data.prizeName'),
     sort: prizeList.value.length + 1,
     isAll: false,
     count: 1,
@@ -300,7 +296,7 @@ async function delAll() {
               <select v-model="item.picture" class="select select-bordered w-full">
                 <option v-if="item.picture.id" :value="{ id: '', name: '', url: '' }">{{ t('admin.none') }}</option>
                 <option disabled>{{ t('table.selectPicture') }}</option>
-                <option v-for="picItem in localImageList" :key="picItem.id" :value="picItem">{{ formatImageName(picItem.name) }}</option>
+                <option v-for="picItem in localImageList" :key="picItem.id" :value="picItem">{{ formatMediaName(picItem.name) }}</option>
               </select>
             </label>
           </div>

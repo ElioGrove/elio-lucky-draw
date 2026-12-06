@@ -8,7 +8,7 @@ import { useStorageFeedback } from '@/hooks/useStorageFeedback'
 
 import useStore from '@/store'
 import { readFileData } from '@/utils/file'
-import { audioDbStore } from '@/utils/mediaStore'
+import { audioDbStore, formatMediaName } from '@/utils/mediaStore'
 import { isBundledMusic } from '@/utils/music'
 
 const { t } = useI18n()
@@ -22,10 +22,6 @@ const globalConfig = useStore().globalConfig
 const { getMusicList: localMusicList, getCurrentMusic: currentMusic, getMusicVolume: musicVolume, getMusicMuted: musicMuted } = storeToRefs(globalConfig)
 const muted = computed(() => musicMuted.value || musicVolume.value === 0)
 const limitType = ref('audio/*')
-
-function formatTrackName(name: string): string {
-  return name.replace(/^\d+\+/, '')
-}
 
 function isTrackPlaying(item: IMusic): boolean {
   return currentMusic.value.item?.id === item.id && !currentMusic.value.paused
@@ -58,7 +54,7 @@ function togglePlay(item: IMusic) {
 
 function confirmDeleteMusic(item: IMusic) {
   confirmDialog.value?.open(
-    t('dialog.deleteSingleMusic', { name: formatTrackName(item.name) }),
+    t('dialog.deleteSingleMusic', { name: formatMediaName(item.name) }),
     async () => {
       await deleteMusic(item)
     },
@@ -249,8 +245,8 @@ onUnmounted(() => clearTimeout(toastTimer))
         >
           <div class="min-w-0">
             <div class="flex items-center gap-2">
-              <p class="m-0 truncate text-sm font-medium text-zinc-900" :title="formatTrackName(item.name)">
-                {{ formatTrackName(item.name) }}
+              <p class="m-0 truncate text-sm font-medium text-zinc-900" :title="formatMediaName(item.name)">
+                {{ formatMediaName(item.name) }}
               </p>
               <span v-if="isTrackPlaying(item)" class="rounded bg-zinc-900 px-1.5 py-0.5 text-[11px] font-medium text-white shrink-0">
                 {{ t('admin.playing') }}

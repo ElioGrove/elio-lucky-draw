@@ -1,4 +1,3 @@
-<!-- eslint-disable vue/no-parsing-error -->
 <script setup lang='ts'>
 import type { IPersonConfig } from '@/types/storeType'
 import dayjs from 'dayjs'
@@ -13,6 +12,7 @@ import { addOtherInfo } from '@/utils'
 import { readFileBinary } from '@/utils/file'
 import { importPeople } from '@/utils/importWorker'
 import { buildPersonExportRows } from '@/utils/personExport'
+import { importLimits } from '@/utils/personImport'
 
 const { t } = useI18n()
 const personConfig = useStore().personConfig
@@ -21,7 +21,7 @@ const globalConfig = useStore().globalConfig
 const { getAllPersonList: allPersonList, getAlreadyPersonList: alreadyPersonList, getNotPersonList: notPersonList } = storeToRefs(personConfig)
 
 const limitType = '.xlsx,.xls'
-const maxExcelFileSize = 10 * 1024 * 1024
+const maxExcelFileSize = importLimits.bytes
 const importError = ref('')
 const importing = ref(false)
 const confirmDialog = ref<InstanceType<typeof ConfirmDialog>>()

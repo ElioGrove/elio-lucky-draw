@@ -30,6 +30,13 @@ export default defineConfig(({ mode }) => {
                     brotliSize: true, // 从源代码中收集 brotli 大小并将其显示在图表中
                 })
             ] : []),
+            // Offline file:// builds should not request remote analytics scripts.
+            ...(mode === 'file' ? [{
+                name: 'strip-analytics-in-file-mode',
+                transformIndexHtml(html: string) {
+                    return html.replace(/\s*<script[^>]*umami\.thus\.chat[^>]*><\/script>/g, '')
+                },
+            }] : []),
             // Trusted local icons only need a sprite, not an SVG/CSS compiler.
             {
                 name: 'local-svg-sprite',
@@ -96,6 +103,10 @@ export default defineConfig(({ mode }) => {
         test: {
             globals: true, // --> 0.8.1+  请修改成globals
             environment: 'jsdom',
+            // Prevent Node 25+ experimental Web Storage from shadowing jsdom's Storage.
+            ...(process.allowedNodeEnvironmentFlags.has('--no-experimental-webstorage')
+                ? { execArgv: ['--no-experimental-webstorage'] }
+                : {}),
         },
     }
 })

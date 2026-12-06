@@ -9,4 +9,4 @@ allowBuilds:
 
 overrides:
   dompurify: "^3.4.17"
-  lodash-es: "^4.17.24"
+  lodash-es: "^4.18.1"

@@ -8,7 +8,7 @@ import ImageSync from '@/components/ImageSync/index.vue'
 import { useStorageFeedback } from '@/hooks/useStorageFeedback'
 import useStore from '@/store'
 import { readFileData } from '@/utils/file'
-import { imageDbStore } from '@/utils/mediaStore'
+import { formatMediaName, imageDbStore } from '@/utils/mediaStore'
 
 const { t } = useI18n()
 const { storageError, busy, run } = useStorageFeedback()
@@ -33,10 +33,6 @@ const usedImageIds = computed(() => {
   }
   return ids
 })
-
-function formatImageName(name: string): string {
-  return name.replace(/^\d+\+/, '')
-}
 
 function isImageInUse(item: IImage): boolean {
   return usedImageIds.value.has(String(item.id))
@@ -92,7 +88,7 @@ async function getImageDbStore() {
 }
 
 function confirmRemoveImage(item: IImage) {
-  const displayName = formatImageName(item.name)
+  const displayName = formatMediaName(item.name)
   const msg = isImageInUse(item)
     ? t('dialog.deleteUsedImage', { name: displayName })
     : t('dialog.deleteImage', { name: displayName })
@@ -191,8 +187,8 @@ onUnmounted(() => clearTimeout(toastTimer))
           </div>
           <div class="flex items-center justify-between gap-2 border-t border-zinc-100 p-3">
             <div class="min-w-0">
-              <p class="m-0 truncate text-sm font-medium text-zinc-900" :title="formatImageName(item.name)">
-                {{ formatImageName(item.name) }}
+              <p class="m-0 truncate text-sm font-medium text-zinc-900" :title="formatMediaName(item.name)">
+                {{ formatMediaName(item.name) }}
               </p>
               <p class="m-0 mt-0.5 text-xs text-zinc-500">
                 {{ item.url === 'Storage' ? t('admin.localFile') : t('admin.defaultAsset') }}

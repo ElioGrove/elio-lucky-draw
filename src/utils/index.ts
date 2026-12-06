@@ -1,8 +1,9 @@
+import type { IPersonConfig } from '@/types/storeType'
 import dayjs from 'dayjs'
 import { safeConfigStorage } from './persistence'
 import { selectAvailableIndex } from './random'
 // 筛选人员数据
-export function filterData(tableData: any[], localRowCount: number) {
+export function filterData(tableData: IPersonConfig[], localRowCount: number): IPersonConfig[] {
   const dataLength = tableData.length
   let j = 0
   for (let i = 0; i < dataLength; i++) {
@@ -18,19 +19,18 @@ export function filterData(tableData: any[], localRowCount: number) {
   return tableData
 }
 
-export function addOtherInfo(personList: any[]) {
-  const len = personList.length
-  for (let i = 0; i < len; i++) {
-    personList[i].id = i
-    personList[i].createTime = dayjs(new Date()).format('YYYY-MM-DD HH:mm:ss')
-    personList[i].updateTime = dayjs(new Date()).format('YYYY-MM-DD HH:mm:ss')
-    personList[i].prizeName = [] as string[]
-    personList[i].prizeTime = [] as string[]
-    personList[i].prizeId = []
-    personList[i].isWin = false
-  }
-
-  return personList
+export function addOtherInfo(personList: Array<Record<string, unknown>>): IPersonConfig[] {
+  const now = dayjs().format('YYYY-MM-DD HH:mm:ss')
+  return personList.map((person, index) => ({
+    ...person,
+    id: index,
+    createTime: now,
+    updateTime: now,
+    prizeName: [] as string[],
+    prizeTime: [] as string[],
+    prizeId: [] as string[],
+    isWin: false,
+  }) as IPersonConfig)
 }
 
 export function selectCard(cardIndexArr: number[], tableLength: number): number | null {

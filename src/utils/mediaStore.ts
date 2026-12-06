@@ -13,3 +13,7 @@ export function publicAssetUrl(relativePath: string): string {
   const normalizedBaseUrl = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
   return `${normalizedBaseUrl}${relativePath.replace(/^\/+/, '')}`
 }
+
+export function formatMediaName(name: string): string {
+  return name.replace(/^\d+\+/, '')
+}

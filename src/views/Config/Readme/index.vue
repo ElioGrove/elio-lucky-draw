@@ -1,10 +1,13 @@
 <script setup lang='ts'>
 import markdownit from 'markdown-it'
 import { onMounted, ref } from 'vue'
+import { buildVueDompurifyHTMLDirective } from 'vue-dompurify-html'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { publicAssetUrl } from '@/utils/mediaStore'
+import '@/style/markdown.css'
 
+const vDompurifyHtml = buildVueDompurifyHTMLDirective()
 const md = markdownit()
 const { t } = useI18n()
 const router = useRouter()

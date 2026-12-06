@@ -1,7 +1,7 @@
 import ImportWorker from '@/workers/personImport?worker&inline'
 
 export function importPeople(buffer: ArrayBuffer) {
-  return new Promise<any[]>((resolve, reject) => {
+  return new Promise<Array<Record<string, unknown>>>((resolve, reject) => {
     const worker = new ImportWorker()
     const timer = setTimeout(() => {
       worker.terminate()

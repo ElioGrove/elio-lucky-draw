@@ -17,13 +17,13 @@ The project is open-source under the MIT License and is published by ELIO AI LAB
 
 ## Key features
 
-- **Excel import / export**: Import a participant list directly from `.xlsx` / `.xls` files, and export the draw results back to Excel. A downloadable template is provided so the columns (number, name, department, position) map correctly.
-- **Multiple prize tiers**: Configure any number of prizes, each with its own name, image and number of winners. Draw prizes one tier at a time, with progress tracked per prize.
-- **Fair random draw**: Winners are selected using pseudo-random selection across the remaining eligible participants, with already-won participants excluded from later tiers.
-- **3D animated drawing**: A rotating 3D sphere of participant cards (built with Three.js) provides an engaging on-screen draw animation suitable for projection at live events.
-- **Full customization**: Switch UI themes and color schemes, adjust the background pattern, and upload background music with playback control.
-- **Local-first and private**: All participant and prize data is stored in the browser. There is no account, no server upload, and no tracking of personal data. You can clear data at any time.
-- **Bilingual interface**: The UI supports Simplified Chinese (中文) and English, auto-detected from the browser and switchable manually.
+- **Excel import / export**: Import a participant list directly from `.xlsx` / `.xls` files (validated safely in a background Web Worker, up to 10 MB / 20,000 rows), add individual participants manually, and export the full list or winner results back to Excel. A downloadable template is provided so the columns (number, name, department, position) map correctly.
+- **Multiple prize tiers & batch draws**: Configure any number of prizes with custom order, images, winner counts, optional full-participation mode, custom batch sizes, and on-the-fly temporary prizes during an event.
+- **Fair random draw**: Winners are selected using cryptographically secure, unbiased rejection sampling (`crypto.getRandomValues`) without replacement across the remaining eligible participants.
+- **3D animated drawing**: A rotating 3D sphere of participant cards (built with Three.js) provides an engaging on-screen draw animation suitable for projection at live events, with Space/Esc keyboard shortcuts.
+- **Full customization & bundled audio**: Switch UI themes and color schemes, adjust the background pattern or upload custom images, and play 11 bundled offline background music tracks or uploaded local audio with persistent volume and mute controls.
+- **Local-first, private & recoverable**: All participant, prize, and media data is stored locally in the browser (`localStorage` / `IndexedDB`) with full JSON event backup and restore (up to 200 MB) and corrupted-config recovery. There is no account and no server upload of event data.
+- **Bilingual interface**: The UI supports Simplified Chinese (中文, default) and English, switchable manually in settings.
 - **Free and open-source**: Released under the MIT License at no cost.
 
 ## How it works (typical flow)

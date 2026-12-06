@@ -57,7 +57,6 @@ onMounted(() => {
   isMobileDevice.value = detectMobile()
   isSupportedBrowser.value = detectChromeOrEdge()
   system.setIsMobile(isMobileDevice.value)
-  system.setIsChrome(navigator.userAgent.includes('Chrome'))
   if ((isMobileDevice.value || !isSupportedBrowser.value) && !isTipDismissed()) {
     tipDialog.value?.showModal()
   }

@@ -1,10 +1,12 @@
 <script setup lang='ts'>
+import type { PropType } from 'vue'
+import type { IImage } from '@/types/storeType'
 import { onUnmounted, ref, watch } from 'vue'
 import { imageDbStore } from '@/utils/mediaStore'
 
 const props = defineProps({
   imgItem: {
-    type: Object,
+    type: Object as PropType<Partial<Omit<IImage, 'id'>> & { id?: string | number }>,
     default: () => ({}),
   },
 })
@@ -12,17 +14,12 @@ const props = defineProps({
 const imgUrl = ref('')
 let request = 0
 
-async function getImageStoreItem(item: any): Promise<string> {
-  let image = ''
+async function getImageStoreItem(item: Partial<Omit<IImage, 'id'>> & { id?: string | number }): Promise<string> {
   if (item.url === 'Storage') {
-    const key = item.id
-    image = await imageDbStore.getItem(key) as string
+    const key = String(item.id ?? '')
+    return (await imageDbStore.getItem<string>(key)) ?? ''
   }
-  else {
-    image = item.url
-  }
-
-  return image
+  return item.url ?? ''
 }
 
 watch(() => [props.imgItem.id, props.imgItem.url], async () => {

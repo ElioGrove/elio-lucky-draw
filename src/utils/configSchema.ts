@@ -1,18 +1,19 @@
 import z from 'zod'
+import { numericLimits } from './validation'
 
 const integer = (min: number, max: number) => z.number().int().min(min).max(max)
 const id = z.union([z.string(), z.number().finite()])
 const media = z.object({ id, name: z.string(), url: z.string() })
-const batch = z.object({ id: z.string(), count: integer(1, 20000), isUsedCount: integer(0, 20000) })
+const batch = z.object({ id: z.string(), count: integer(...numericLimits.prizeCount), isUsedCount: integer(0, numericLimits.prizeCount[1]) })
 const prize = z.object({
   id,
   name: z.string(),
   sort: z.number().finite(),
   isAll: z.boolean(),
-  count: integer(1, 20000),
-  isUsedCount: integer(0, 20000),
+  count: integer(...numericLimits.prizeCount),
+  isUsedCount: integer(0, numericLimits.prizeCount[1]),
   picture: media,
-  separateCount: z.object({ enable: z.boolean(), countList: z.array(batch).max(20000) }),
+  separateCount: z.object({ enable: z.boolean(), countList: z.array(batch).max(numericLimits.prizeCount[1]) }),
   desc: z.string(),
   isShow: z.boolean(),
   isUsed: z.boolean(),
@@ -40,7 +41,7 @@ const person = z.object({
 }).passthrough()
 export const configSchemas = {
   globalConfig: z.object({ globalConfig: z.object({
-    rowCount: integer(1, 100),
+    rowCount: integer(...numericLimits.rowCount),
     isSHowPrizeList: z.boolean(),
     isShowAvatar: z.boolean().optional(),
     topTitle: z.string(),
@@ -49,11 +50,11 @@ export const configSchemas = {
       name: z.string(),
       detail: z.record(z.unknown()),
       cardColor: z.string(),
-      cardWidth: integer(20, 1000),
-      cardHeight: integer(20, 1000),
+      cardWidth: integer(...numericLimits.cardWidth),
+      cardHeight: integer(...numericLimits.cardHeight),
       textColor: z.string(),
       luckyCardColor: z.string(),
-      textSize: integer(8, 200),
+      textSize: integer(...numericLimits.textSize),
       patternColor: z.string(),
       patternList: z.array(integer(0, 1000000)),
       background: media.partial(),

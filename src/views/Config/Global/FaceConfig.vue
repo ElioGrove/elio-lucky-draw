@@ -14,6 +14,7 @@ import { createDefaultPrizeConfig } from '@/store/prizeConfig'
 import { themeChange } from '@/utils'
 import { createBestEffortBackup, downloadBlob, restoreBackup, validateBackup } from '@/utils/backup'
 import { isHex, isRgbOrRgba, rgba } from '@/utils/color'
+import { formatMediaName } from '@/utils/mediaStore'
 import { isIntegerInRange, numericLimits } from '@/utils/validation'
 import PatternSetting from './components/PatternSetting.vue'
 import 'vue3-colorpicker/style.css'
@@ -42,7 +43,7 @@ const {
 
 const resetDataDialogRef = ref<InstanceType<typeof ConfirmDialog>>()
 interface ThemeDaType {
-  [key: string]: any
+  [key: string]: Record<string, unknown>
 }
 const isRowCountChange = ref(0) // 0未改变，1待应用，2应用中
 const layoutApplied = ref(false)
@@ -79,10 +80,6 @@ const totalWallCards = computed(() => {
 })
 
 const previewCardTextSize = computed(() => Math.max(14, Math.min(26, Math.round((textSizeValue.value || 30) * 0.65))))
-
-function formatMediaName(name: string): string {
-  return name.replace(/^\d+\+/, '')
-}
 
 function validateNumber(field: keyof typeof formErr.value, value: unknown) {
   const [min, max] = numericLimits[field]
@@ -138,15 +135,18 @@ watch(() => formData.value.rowCount, (value) => {
 watch(topTitleValue, (val) => {
   globalConfig.setTopTitle(val)
 })
-watch(themeValue, (val: any) => {
+watch(themeValue, (val: string) => {
   const selectedThemeDetail = daisyuiThemeList.value[val]
+  if (!selectedThemeDetail)
+    return
   globalConfig.setTheme({ name: val, detail: selectedThemeDetail })
   themeChange(val)
-  if (selectedThemeDetail.primary && (isHex(selectedThemeDetail.primary) || isRgbOrRgba(selectedThemeDetail.primary))) {
-    cardColorValue.value = selectedThemeDetail.primary
-    globalConfig.setCardColor(selectedThemeDetail.primary)
+  const primary = selectedThemeDetail.primary
+  if (typeof primary === 'string' && (isHex(primary) || isRgbOrRgba(primary))) {
+    cardColorValue.value = primary
+    globalConfig.setCardColor(primary)
   }
-}, { deep: true })
+})
 
 watch(cardColorValue, (val: string) => {
   globalConfig.setCardColor(val)
@@ -243,7 +243,7 @@ onUnmounted(() => clearTimeout(layoutToastTimer))
         <label class="config-field md:col-span-2 xl:col-span-3">
           <span class="label"><span class="label-text">{{ t('admin.faceUi.columnLabel') }}</span></span>
           <div class="flex flex-wrap items-center gap-2.5">
-            <input v-model="formData.rowCount" type="number" min="1" max="100" step="1" :aria-invalid="!!formErr.rowCount" class="input input-bordered w-36">
+            <input v-model="formData.rowCount" type="number" :min="numericLimits.rowCount[0]" :max="numericLimits.rowCount[1]" step="1" :aria-invalid="!!formErr.rowCount" class="input input-bordered w-36">
             <button type="button" class="admin-btn admin-btn-secondary" :disabled="isRowCountChange !== 1" @click.prevent="resetPersonLayout">
               <span>{{ t('button.setLayout') }}</span>
               <span v-show="isRowCountChange === 2" class="loading loading-ring loading-xs" />
@@ -342,21 +342,21 @@ onUnmounted(() => clearTimeout(layoutToastTimer))
         <div class="grid grid-cols-1 gap-4 border-t border-zinc-100 pt-5 sm:grid-cols-3">
           <label class="config-field">
             <span class="label"><span class="label-text">{{ t('table.cardWidth') }} (px)</span></span>
-            <input v-model="cardSizeValue.width" type="number" min="20" max="1000" step="1" :aria-invalid="!!formErr.cardWidth" class="input input-bordered w-full">
+            <input v-model="cardSizeValue.width" type="number" :min="numericLimits.cardWidth[0]" :max="numericLimits.cardWidth[1]" step="1" :aria-invalid="!!formErr.cardWidth" class="input input-bordered w-full">
             <span v-if="formErr.cardWidth" role="alert" class="mt-1 text-xs text-red-600">{{ formErr.cardWidth }}</span>
-            <span v-else class="config-hint">{{ t('admin.faceUi.rangeHint', { min: 20, max: 1000 }) }}</span>
+            <span v-else class="config-hint">{{ t('admin.faceUi.rangeHint', { min: numericLimits.cardWidth[0], max: numericLimits.cardWidth[1] }) }}</span>
           </label>
           <label class="config-field">
             <span class="label"><span class="label-text">{{ t('table.cardHeight') }} (px)</span></span>
-            <input v-model="cardSizeValue.height" type="number" min="20" max="1000" step="1" :aria-invalid="!!formErr.cardHeight" class="input input-bordered w-full">
+            <input v-model="cardSizeValue.height" type="number" :min="numericLimits.cardHeight[0]" :max="numericLimits.cardHeight[1]" step="1" :aria-invalid="!!formErr.cardHeight" class="input input-bordered w-full">
             <span v-if="formErr.cardHeight" role="alert" class="mt-1 text-xs text-red-600">{{ formErr.cardHeight }}</span>
-            <span v-else class="config-hint">{{ t('admin.faceUi.rangeHint', { min: 20, max: 1000 }) }}</span>
+            <span v-else class="config-hint">{{ t('admin.faceUi.rangeHint', { min: numericLimits.cardHeight[0], max: numericLimits.cardHeight[1] }) }}</span>
           </label>
           <label class="config-field">
             <span class="label"><span class="label-text">{{ t('table.textSize') }} (px)</span></span>
-            <input v-model="textSizeValue" type="number" min="8" max="200" step="1" :aria-invalid="!!formErr.textSize" class="input input-bordered w-full">
+            <input v-model="textSizeValue" type="number" :min="numericLimits.textSize[0]" :max="numericLimits.textSize[1]" step="1" :aria-invalid="!!formErr.textSize" class="input input-bordered w-full">
             <span v-if="formErr.textSize" role="alert" class="mt-1 text-xs text-red-600">{{ formErr.textSize }}</span>
-            <span v-else class="config-hint">{{ t('admin.faceUi.rangeHint', { min: 8, max: 200 }) }}</span>
+            <span v-else class="config-hint">{{ t('admin.faceUi.rangeHint', { min: numericLimits.textSize[0], max: numericLimits.textSize[1] }) }}</span>
           </label>
         </div>
       </div>

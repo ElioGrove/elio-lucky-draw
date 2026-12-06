@@ -1,7 +1,7 @@
 import type { IPersonConfig } from '@/types/storeType'
 import { rgba } from '@/utils/color'
 
-export function useElementStyle(element: any, person: IPersonConfig, index: number, patternList: number[], patternColor: string, cardColor: string, cardSize: { width: number, height: number }, textSize: number, mod: 'default' | 'lucky' | 'sphere' = 'default') {
+export function useElementStyle(element: HTMLElement, person: IPersonConfig, index: number, patternList: number[], patternColor: string, cardColor: string, cardSize: { width: number, height: number }, textSize: number, mod: 'default' | 'lucky' | 'sphere' = 'default'): HTMLElement {
   if (patternList.includes(index + 1) && mod === 'default') {
     element.style.backgroundColor = rgba(patternColor, Math.random() * 0.2 + 0.8)
   }
@@ -32,20 +32,22 @@ export function useElementStyle(element: any, person: IPersonConfig, index: numb
     target.style.border = `1px solid ${rgba(cardColor, 0.25)}`
     target.style.boxShadow = `0 0 12px ${rgba(cardColor, 0.5)}`
   }
-  element.children[0].style.fontSize = `${textSize * 0.5}px`
+  const idEl = element.children[0] as HTMLElement
+  idEl.style.fontSize = `${textSize * 0.5}px`
   if (person.uid) {
-    element.children[0].textContent = person.uid
+    idEl.textContent = person.uid
   }
 
-  element.children[1].style.fontSize = `${textSize}px`
-  element.children[1].style.lineHeight = `${textSize * 3}px`
-  element.children[1].style.textShadow = `0 0 12px ${rgba(cardColor, 0.95)}`
+  const nameEl = element.children[1] as HTMLElement
+  nameEl.style.fontSize = `${textSize}px`
+  nameEl.style.lineHeight = `${textSize * 3}px`
+  nameEl.style.textShadow = `0 0 12px ${rgba(cardColor, 0.95)}`
   if (person.name) {
-    element.children[1].textContent = person.name
+    nameEl.textContent = person.name
   }
-  element.children[2].style.fontSize = `${textSize * 0.5}px`
   // 避免 innerHTML，防止未来导入数据导致 XSS 风险
   const detailEl = element.children[2] as HTMLElement
+  detailEl.style.fontSize = `${textSize * 0.5}px`
   detailEl.textContent = ''
   const dept = person.department ?? ''
   const identity = person.identity ?? ''

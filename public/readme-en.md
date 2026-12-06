@@ -1,40 +1,48 @@
 ## Operation Steps
 
-1. Upon first entry, no data will be displayed. You can choose to use default data to view the overall display effect. It is recommended to import your own data for operation. The steps are as follows:
+1. On first entry, the participant list is empty. You can click **Use Sample List** to preview the draw experience, or import your own roster:
 
-    a. Personnel Configuration - Personnel List - Download Template, download the data template and modify it with your data (please note that the header cannot be modified).
+    a. Open **Event Setup → Personnel List**, click **Download Template**, and fill in your participant data (keep the column headers unchanged).
 
-    b. After modification, click 'Upload File' on the same page to upload the modified Excel table.
+    b. On the same page, click **Import Excel List** to upload your file (you can also append individual participants via **Add Person**).
 
-2. Enter the Prize Configuration to modify your prize information. Try to keep the name short for better display; "All Participants" indicates whether this award will be drawn from all participants (those who have already won can still participate); "Winners" refers to the number of people to be drawn for this award; "Already Won" cannot be edited; "Selected" means this award has been used, unselecting it will reset the award but not the winners; "Image" is the prize image displayed on the home page (you can upload images in the image list); "Left Icon" is used to adjust the order of prizes.
+2. Open **Event Setup → Prize Configuration** to configure your prizes:
 
-Completing the above two steps allows normal use.
+    - **Prize Name**: Keep it short for clear projection on the draw screen.
+    - **Full Participation**: When enabled, people who already won other prizes remain eligible (still never winning the same prize twice).
+    - **Winners**: Accepts integers from `1–20,000` and cannot be lower than the drawn count. Click **Settings** to configure custom batch sizes.
+    - **Completed**: Manually toggles a prize's completion status without deleting winner records in **Winner List**.
+    - **Image**: Choose from built-in assets or upload custom images in **Images Management**.
+    - **Order**: Use the **Move Up / Move Down** buttons on the left of each prize header to reorder draws.
 
-## Function Description
+Once these two steps are done, click **Go to Draw Screen** to start the event.
 
-1. Add Temporary Draw: There is a '+' button in the prize list on the draw page. Clicking it allows you to add a temporary draw. Note: Only one temporary draw can be added at a time. After adding successfully, the current prize will be set to the temporary prize, and after drawing, it will return to the normal prize list.
-2. Music and Image List: You can upload files yourself for use. After uploading images successfully, you can select them in the prize configuration for display. After uploading music successfully, it will be added to the play list.
-3. Music Playback: Left-click with the mouse to play/pause, right-click to play the next song.
-4. Interface Configuration - Pattern Settings: You can use the mouse to click and customize the highlighted patterns on the home page.
-5. If you do not want to display the prize list on the home page, uncheck 'Always Show Prize List' in the interface configuration.
-6. When clicking buttons on the home page, the button value will not update immediately but will only update after the animation ends. This is a normal phenomenon.
+## Feature Guide
+
+1. **Temporary Draw**: Click the **+** button next to the prize list on the home screen to add an on-the-fly temporary prize. Only one temporary prize can be active at a time; once completed, the draw automatically returns to the regular prize list.
+2. **Roster & Winner Management**: Supports keyword search, status/prize filters, and pagination. Export the full roster from **Personnel List**, export winners from **Winner List**, or move a winner back to the pool to automatically roll back prize progress.
+3. **Images & Music Management**: Includes 5 built-in images and 11 bundled offline audio tracks, plus local image and audio uploads stored only in the browser's `IndexedDB`. Music Management also provides persistent volume, mute, and reset controls.
+4. **Music Quick Controls**: On the floating music button, **left-click** to play/pause and **right-click** to skip to the next track.
+5. **Visual & Pattern Settings**: In **Interface Settings**, preview card contrast live, adjust columns/card size/font size, click grid cells to customize the highlight pattern, and toggle **Always Show Prize List** or **Avatar Display**.
+6. **Backup & Restore**: At the bottom of **Interface Settings**, export or restore a full JSON backup (up to 200 MB) containing participants, winners, prizes, interface settings, and uploaded media. A snapshot of the current event is downloaded automatically before restoring or resetting.
+7. **Animation Timing**: On the draw screen, action buttons update after transition animations finish.
 
 ## Shortcuts
 
-Shortcuts are set up on the draw page.
+Keyboard shortcuts available on the draw screen:
 
-| Shortcut | Description |
+| Shortcut | Action |
 | --- | --- |
 | Space | Enter Draw / Start / Draw Lucky Winner / Continue |
-| Esc | Cancel |
+| Esc | Cancel current draw result |
 
 ## Lottery Algorithm
 
-This project uses a random algorithm for lottery drawing to ensure fairness:
+This project uses cryptographically secure random sampling to ensure fairness:
 
-- **Unbiased Random Sampling**: Uses the browser's cryptographically secure `crypto.getRandomValues()` with rejection sampling to generate unbiased random indices, ensuring strictly equal probability for every participant
-- **Draw Without Replacement**: Winners are removed from the participant pool to prevent duplicate wins
-- **Dynamic Participant Pool**: The pool dynamically shrinks after each draw, ensuring fairness in subsequent draws
-- **Batch Drawing Support**: Supports dividing prizes into multiple batches for flexible configuration
+- **Unbiased Random Sampling**: Uses the browser's `crypto.getRandomValues()` with rejection sampling so every eligible participant has an identical probability of being selected.
+- **Draw Without Replacement**: Winners are removed from the standard participant pool to prevent duplicate wins.
+- **Dynamic Participant Pool**: The eligible pool updates after each draw to keep subsequent rounds fair.
+- **Batch Drawing Support**: Supports splitting a prize into multiple draw batches (up to 10 winners displayed per round).
 
 Open Source Code: [https://github.com/ElioGrove/elio-lucky-draw](https://github.com/ElioGrove/elio-lucky-draw)

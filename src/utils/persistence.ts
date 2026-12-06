@@ -1,9 +1,14 @@
+import type { ConfigKey } from './configSchema'
 import { ref } from 'vue'
 import { configKeys, parseConfig } from './configSchema'
 
 export const persistenceIssue = ref('')
 const recoveryPrefix = 'luck-recovery-'
 const unreadable = new Map<string, string>()
+
+function isConfigKey(key: string): key is ConfigKey {
+  return (configKeys as readonly string[]).includes(key)
+}
 
 export const safeConfigStorage: Storage = {
   get length() { return localStorage.length },
@@ -14,9 +19,9 @@ export const safeConfigStorage: Storage = {
     let raw: string | null = null
     try {
       raw = localStorage.getItem(key)
-      if (!raw || !configKeys.includes(key as any))
+      if (!raw || !isConfigKey(key))
         return raw
-      const valid = parseConfig(key as any, JSON.parse(raw))
+      const valid = parseConfig(key, JSON.parse(raw))
       return JSON.stringify(valid)
     }
     catch {

@@ -4,7 +4,7 @@
 
 ## About (English)
 
-Luck is a browser-based lottery and prize draw tool for events such as company annual parties (年会), meetups, classrooms and live shows. It requires no account, no backend and no payment: you open the site, import or type your participants, define the prizes, and draw winners with a fair pseudo-random selection. Participant and prize data is persisted locally in the browser (localStorage / IndexedDB), so nothing is uploaded to a server. The interface is bilingual (Simplified Chinese and English) and fully customizable (themes, colors, background pattern and music).
+Luck is a browser-based lottery and prize draw tool for events such as company annual parties (年会), meetups, classrooms and live shows. It requires no account, no backend and no payment: you open the site, import or type your participants, define the prizes, and draw winners with cryptographically secure, unbiased random selection (`crypto.getRandomValues` without replacement). Participant, prize, theme, and uploaded media data is persisted locally in the browser (`localStorage` / `IndexedDB`) with full JSON backup and restore, so nothing is uploaded to a server. The interface is bilingual (Simplified Chinese and English) and fully customizable (themes, colors, background pattern and music).
 
 ## 关于 (中文)
 
@@ -19,12 +19,12 @@ Luck 是一款开源、免费、无需注册的在线抽奖系统，适用于公
 
 ## Key features
 
-- Excel name list import and result export (.xlsx / .xls)
-- Multiple configurable prize tiers with per-prize winner counts
-- Fair random draw with a 3D rotating sphere animation
-- Customizable themes, colors, background patterns and background music
-- Local-first and privacy-friendly: all data stored in the browser, no sign-up, no server
-- Bilingual UI: Simplified Chinese and English
+- Excel name list import (validated in a background Web Worker) and result export (.xlsx / .xls), plus single-person entry
+- Multiple configurable prize tiers with per-prize winner counts, batch drawing, full-participation mode, and temporary prizes
+- Unbiased random draw (`crypto.getRandomValues`) with a 3D rotating sphere animation and Space/Esc shortcuts
+- Customizable themes, colors, background patterns, custom images, and 11 bundled offline background music tracks (plus local audio uploads and volume/mute controls)
+- Local-first and privacy-friendly: all data stored in the browser (`localStorage` / `IndexedDB`) with full JSON event backup & restore (up to 200 MB), no sign-up, no server
+- Bilingual UI: Simplified Chinese (default) and English
 - Free and open-source (MIT License)
 
 ## Publisher

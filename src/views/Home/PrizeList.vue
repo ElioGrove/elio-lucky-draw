@@ -105,7 +105,7 @@ onMounted(() => {
               <span class="label-text">{{ t('table.setLuckyNumber') }}</span>
             </div>
             <input
-              v-model="temporaryDraft.count" type="number" min="1" max="20000" step="1" :placeholder="t('placeHolder.winnerCount')" class="max-w-xs input-sm input input-bordered"
+              v-model="temporaryDraft.count" type="number" :min="numericLimits.prizeCount[0]" :max="numericLimits.prizeCount[1]" step="1" :placeholder="t('placeHolder.winnerCount')" class="max-w-xs input-sm input input-bordered"
               @change="changePersonCount"
             >
           </label>

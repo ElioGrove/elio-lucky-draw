@@ -1,15 +1,31 @@
 <script setup lang='ts'>
+import type { PropType } from 'vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+type TableRow = Record<string, unknown> & { id: string | number }
+
+export interface TableAction<T = any> {
+  label: string
+  type?: string
+  onClick: (row: T) => void
+}
+
+export interface TableColumn<T = any> {
+  label?: string
+  props?: string
+  formatValue?: (row: T) => string
+  actions?: TableAction<T>[]
+}
+
 const props = defineProps({
   data: {
-    type: Array as any,
-    default: () => [] as any[],
+    type: Array as PropType<TableRow[]>,
+    default: () => [],
   },
   tableColumns: {
-    type: Array,
-    default: () => [] as any[],
+    type: Array as PropType<TableColumn[]>,
+    default: () => [],
   },
 })
 const { t } = useI18n()
@@ -19,18 +35,14 @@ const pageCount = computed(() => Math.max(1, Math.ceil(props.data.length / pageS
 const visibleRows = computed(() => props.data.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
 watch(pageCount, count => page.value = Math.min(page.value, count))
 watch(pageSize, () => page.value = 1)
-const dataColumns = computed<any[]>(() => {
+const dataColumns = computed(() => {
   // 不带有actions的列
-  const columns = props.tableColumns.filter((item: any) => !item.actions)
-
-  return columns
+  return props.tableColumns.filter(item => !item.actions)
 })
 
-const actionsColumns = computed<any[]>(() => {
+const actionsColumns = computed(() => {
   // 带有actions的列
-  const columns = props.tableColumns.filter((item: any) => item.actions)
-
-  return columns
+  return props.tableColumns.filter(item => item.actions)
 })
 </script>
 
@@ -51,7 +63,7 @@ const actionsColumns = computed<any[]>(() => {
         <tr v-for="item in visibleRows" :key="item.id" class="border-b border-zinc-100 hover:bg-zinc-50/70">
           <td v-for="(column, index) in dataColumns" :key="index" class="text-sm text-zinc-800">
             <span v-if="column.formatValue">{{ column.formatValue(item) }}</span>
-            <span v-else>{{ item[column.props] }}</span>
+            <span v-else-if="column.props">{{ item[column.props] }}</span>
           </td>
           <td v-for="(column, index) in actionsColumns" :key="index">
             <div class="flex flex-wrap gap-2">
