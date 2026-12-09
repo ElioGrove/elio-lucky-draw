@@ -1,5 +1,5 @@
 <script setup lang='ts'>
-import type { IPersonConfig } from '@/types/storeType'
+import type { DrawAuditAction, IPersonConfig } from '@/types/storeType'
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -7,14 +7,26 @@ import { useRouter } from 'vue-router'
 import ConfirmDialog from '@/components/ConfirmDialog/index.vue'
 import DaisyuiTable from '@/components/DaisyuiTable/index.vue'
 import useStore from '@/store'
-import { buildPersonExportRows } from '@/utils/personExport'
+import { buildPersonExportRows, sanitizeSpreadsheetCell } from '@/utils/personExport'
 
 const { t } = useI18n()
 const router = useRouter()
 const personConfig = useStore().personConfig
+const prizeConfig = useStore().prizeConfig
 const { getAlreadyPersonList: alreadyPersonList } = storeToRefs(personConfig)
+const { getAuditLog: auditLog } = storeToRefs(prizeConfig)
+
+function formatAuditAction(action: DrawAuditAction): string {
+  if (action === 'void_round')
+    return t('admin.audit.actionVoidRound')
+  if (action === 'void_winner')
+    return t('admin.audit.actionVoidWinner')
+  return t('admin.audit.actionRedrawWinner')
+}
 
 const confirmDialog = ref<InstanceType<typeof ConfirmDialog>>()
+const revokeDialog = ref<HTMLDialogElement>()
+const revokingPerson = ref<IPersonConfig | null>(null)
 const searchQuery = ref('')
 const selectedPrizeFilter = ref('')
 
@@ -49,6 +61,11 @@ function clearFilters() {
 }
 
 function handleMoveNotPerson(row: IPersonConfig) {
+  if (row.prizeId.length > 1) {
+    revokingPerson.value = row
+    revokeDialog.value?.showModal()
+    return
+  }
   confirmDialog.value?.open(
     t('dialog.removeWinner', { name: row.name }),
     () => personConfig.moveAlreadyToNot(row),
@@ -56,13 +73,43 @@ function handleMoveNotPerson(row: IPersonConfig) {
   )
 }
 
+function revokeSinglePrize(prizeId: string) {
+  const person = revokingPerson.value
+  if (!person)
+    return
+  personConfig.moveSinglePrizeToNot(person, prizeId)
+  revokeDialog.value?.close()
+  revokingPerson.value = null
+}
+
+function revokeAllPrizes() {
+  const person = revokingPerson.value
+  if (!person)
+    return
+  personConfig.moveAlreadyToNot(person)
+  revokeDialog.value?.close()
+  revokingPerson.value = null
+}
+
 async function exportWinners() {
   const data = buildPersonExportRows(alreadyPersonList.value, key => t(key))
-  if (data.length > 0) {
+  if (data.length > 0 || auditLog.value.length > 0) {
     const XLSX = await import('xlsx')
-    const worksheet = XLSX.utils.json_to_sheet(data)
     const workbook = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Sheet1')
+    if (data.length > 0) {
+      const worksheet = XLSX.utils.json_to_sheet(data)
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Sheet1')
+    }
+    if (auditLog.value.length > 0) {
+      const auditRows = auditLog.value.map(entry => ({
+        [t('admin.audit.time')]: sanitizeSpreadsheetCell(entry.time),
+        [t('admin.audit.action')]: sanitizeSpreadsheetCell(formatAuditAction(entry.action)),
+        [t('admin.audit.prize')]: sanitizeSpreadsheetCell(entry.prizeName),
+        [t('admin.audit.winners')]: sanitizeSpreadsheetCell(entry.winners.map(w => `${w.name}(${w.uid})`).join('、')),
+      }))
+      const auditSheet = XLSX.utils.json_to_sheet(auditRows)
+      XLSX.utils.book_append_sheet(workbook, auditSheet, 'AuditLog')
+    }
     XLSX.writeFile(workbook, 'winners.xlsx')
   }
 }
@@ -120,7 +167,7 @@ const tableColumnsList = computed(() => [
         <button
           type="button"
           class="admin-btn admin-btn-primary"
-          :disabled="alreadyPersonList.length === 0"
+          :disabled="alreadyPersonList.length === 0 && auditLog.length === 0"
           @click="exportWinners"
         >
           {{ t('button.exportWinners') }}
@@ -173,6 +220,90 @@ const tableColumnsList = computed(() => [
       </div>
       <DaisyuiTable v-else :table-columns="tableColumnsList" :data="filteredWinners" />
     </section>
+
+    <section v-if="auditLog.length > 0" class="config-section">
+      <header class="config-section-header">
+        <div>
+          <h3 class="m-0 text-sm font-semibold text-zinc-900">
+            {{ t('admin.audit.title') }}
+          </h3>
+          <p class="mt-0.5 mb-0 text-xs text-zinc-500">
+            {{ t('admin.audit.subtitle') }}
+          </p>
+        </div>
+        <span class="text-xs text-zinc-500 tabular-nums">
+          {{ t('admin.itemCount', { count: auditLog.length }) }}
+        </span>
+      </header>
+      <div class="overflow-x-auto">
+        <table class="table table-sm w-full">
+          <thead>
+            <tr>
+              <th>{{ t('admin.audit.time') }}</th>
+              <th>{{ t('admin.audit.action') }}</th>
+              <th>{{ t('admin.audit.prize') }}</th>
+              <th>{{ t('admin.audit.winners') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="entry in auditLog" :key="entry.id">
+              <td class="whitespace-nowrap tabular-nums text-xs text-zinc-500">
+                {{ entry.time }}
+              </td>
+              <td class="whitespace-nowrap">
+                <span class="rounded bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 border border-amber-200">
+                  {{ formatAuditAction(entry.action) }}
+                </span>
+              </td>
+              <td class="font-medium text-zinc-900">
+                {{ entry.prizeName }}
+              </td>
+              <td class="text-zinc-700">
+                {{ entry.winners.map(w => `${w.name} (${w.uid})`).join('、') }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <dialog ref="revokeDialog" class="border-none modal" @close="revokingPerson = null">
+      <div v-if="revokingPerson" class="modal-box max-w-md rounded-xl border border-zinc-200 bg-white p-6 text-zinc-900 shadow-lg">
+        <h3 class="m-0 text-base font-semibold text-zinc-900">
+          {{ t('dialog.revokePrizeTitle', { name: revokingPerson.name }) }}
+        </h3>
+        <p class="mt-2 mb-0 text-sm text-zinc-600">
+          {{ t('dialog.revokePrizeDesc') }}
+        </p>
+        <div class="mt-4 flex flex-col gap-2">
+          <div
+            v-for="(pid, idx) in revokingPerson.prizeId"
+            :key="`${pid}-${idx}`"
+            class="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2"
+          >
+            <div class="min-w-0">
+              <div class="truncate text-sm font-medium text-zinc-900">
+                {{ revokingPerson.prizeName[idx] || pid }}
+              </div>
+              <div class="text-xs text-zinc-500 tabular-nums">
+                {{ revokingPerson.prizeTime[idx] || '' }}
+              </div>
+            </div>
+            <button type="button" class="admin-btn admin-btn-danger admin-btn-sm shrink-0" @click="revokeSinglePrize(pid)">
+              {{ t('button.revokeSinglePrize') }}
+            </button>
+          </div>
+        </div>
+        <div class="modal-action mt-6 flex items-center justify-between gap-2">
+          <button type="button" class="admin-btn admin-btn-danger-solid" @click="revokeAllPrizes">
+            {{ t('button.revokeAllPrizes') }}
+          </button>
+          <button type="button" class="admin-btn admin-btn-secondary" @click="revokeDialog?.close()">
+            {{ t('button.cancel') }}
+          </button>
+        </div>
+      </div>
+    </dialog>
 
     <ConfirmDialog ref="confirmDialog" />
   </div>

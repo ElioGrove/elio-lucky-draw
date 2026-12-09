@@ -9,8 +9,10 @@ import DaisyuiTable from '@/components/DaisyuiTable/index.vue'
 import useStore from '@/store'
 import { getDefaultPersonList } from '@/store/data'
 import { addOtherInfo } from '@/utils'
+import { compressAvatarFile, getStoredAvatarKey, makeStoredAvatarRef, MAX_AVATAR_FILE_BYTES, stripFileExtension } from '@/utils/avatar'
 import { readFileBinary } from '@/utils/file'
 import { importPeople } from '@/utils/importWorker'
+import { avatarDbStore } from '@/utils/mediaStore'
 import { buildPersonExportRows } from '@/utils/personExport'
 import { importLimits } from '@/utils/personImport'
 
@@ -24,6 +26,8 @@ const limitType = '.xlsx,.xls'
 const maxExcelFileSize = importLimits.bytes
 const importError = ref('')
 const importing = ref(false)
+const avatarUploading = ref(false)
+const avatarNotice = ref('')
 const confirmDialog = ref<InstanceType<typeof ConfirmDialog>>()
 
 // Search and filter state
@@ -102,7 +106,8 @@ function submitNewPerson() {
 }
 
 function loadSamplePeople() {
-  const apply = () => {
+  const apply = async () => {
+    await avatarDbStore.clear().catch(() => {})
     personConfig.setDefaultPersonList()
     personConfig.updatePersonLayout(globalConfig.getRowCount)
     prizeConfig.resetDrawProgress()
@@ -138,7 +143,8 @@ async function handleFileChange(e: Event) {
     const dataBinary = await readFileBinary(file)
     const mappedData = await importPeople(dataBinary)
     const allData = addOtherInfo(mappedData) as IPersonConfig[]
-    const replace = () => {
+    const replace = async () => {
+      await avatarDbStore.clear().catch(() => {})
       personConfig.resetPerson()
       personConfig.addNotPersonList(allData)
       personConfig.updatePersonLayout(globalConfig.getRowCount)
@@ -152,15 +158,69 @@ async function handleFileChange(e: Event) {
       )
     }
     else {
-      replace()
+      await replace()
     }
   }
   catch (error) {
     console.error('Failed to import participant workbook', error)
-    importError.value = t(`error.${error instanceof Error && ['importLimit', 'importTimeout'].includes(error.message) ? error.message : 'importInvalid'}`)
+    importError.value = t(`error.${error instanceof Error && ['importLimit', 'importTimeout', 'importUnsupported'].includes(error.message) ? error.message : 'importInvalid'}`)
   }
   finally {
     importing.value = false
+    input.value = ''
+  }
+}
+
+async function handleAvatarUpload(e: Event) {
+  const input = e.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  avatarNotice.value = ''
+  importError.value = ''
+  if (!files.length || avatarUploading.value)
+    return
+
+  avatarUploading.value = true
+  try {
+    const byUid = new Map<string, IPersonConfig>()
+    const byName = new Map<string, IPersonConfig | null>()
+    for (const person of allPersonList.value) {
+      byUid.set(person.uid.trim().toLowerCase(), person)
+      const nameKey = person.name.trim().toLowerCase()
+      if (byName.has(nameKey))
+        byName.set(nameKey, null) // Ambiguous duplicate name: only match by uid.
+      else
+        byName.set(nameKey, person)
+    }
+
+    let matched = 0
+    let unmatched = 0
+    let skipped = 0
+
+    for (const file of files) {
+      if (!file.type.startsWith('image/') || file.size > MAX_AVATAR_FILE_BYTES) {
+        skipped++
+        continue
+      }
+      const stem = stripFileExtension(file.name).toLowerCase()
+      const person = byUid.get(stem) ?? byName.get(stem) ?? null
+      if (!person) {
+        unmatched++
+        continue
+      }
+      const dataUrl = await compressAvatarFile(file)
+      await avatarDbStore.setItem(person.uid, dataUrl)
+      person.avatar = makeStoredAvatarRef(person.uid)
+      matched++
+    }
+
+    avatarNotice.value = t('admin.avatarUploadResult', { matched, unmatched, skipped })
+  }
+  catch (error) {
+    console.error('Failed to upload participant avatars', error)
+    importError.value = t('error.storageFailed')
+  }
+  finally {
+    avatarUploading.value = false
     input.value = ''
   }
 }
@@ -190,7 +250,8 @@ function confirmResetWinners() {
 function confirmDeleteAll() {
   confirmDialog.value?.open(
     t('dialog.dialogDelAllPerson', { count: allPersonList.value.length }),
-    () => {
+    async () => {
+      await avatarDbStore.clear().catch(() => {})
       personConfig.deleteAllPerson()
       prizeConfig.resetDrawProgress()
     },
@@ -204,7 +265,12 @@ function delPersonItem(row: IPersonConfig) {
     : t('dialog.deletePerson', { name: row.name })
   confirmDialog.value?.open(
     msg,
-    () => personConfig.deletePerson(row),
+    async () => {
+      const avatarKey = getStoredAvatarKey(row.avatar)
+      if (avatarKey)
+        await avatarDbStore.removeItem(avatarKey).catch(() => {})
+      personConfig.deletePerson(row)
+    },
     { title: t('button.delete'), confirmText: t('button.delete'), variant: 'error' },
   )
 }
@@ -303,6 +369,24 @@ const tableColumns = computed(() => [
           {{ t('button.addPerson') }}
         </button>
 
+        <label
+          for="avatar-batch-upload"
+          class="admin-btn admin-btn-secondary"
+          :class="{ 'is-disabled': avatarUploading || allPersonList.length === 0 }"
+          :title="t('admin.avatarUploadHint')"
+        >
+          {{ t('button.uploadAvatars') }}
+        </label>
+        <input
+          id="avatar-batch-upload"
+          type="file"
+          class="hidden"
+          accept="image/*"
+          multiple
+          :disabled="avatarUploading || allPersonList.length === 0"
+          @change="handleAvatarUpload"
+        >
+
         <button type="button" class="admin-btn admin-btn-secondary" :title="t('tooltip.downloadTemplateTip')" @click="downloadTemplate">
           {{ t('button.downloadTemplate') }}
         </button>
@@ -324,6 +408,15 @@ const tableColumns = computed(() => [
     <p v-if="importing" role="status" class="m-0 flex items-center gap-2 text-sm text-zinc-700">
       <span class="loading loading-spinner loading-sm" />{{ t('admin.importing') }}
     </p>
+    <p v-if="avatarUploading" role="status" class="m-0 flex items-center gap-2 text-sm text-zinc-700">
+      <span class="loading loading-spinner loading-sm" />{{ t('admin.avatarUploading') }}
+    </p>
+    <div v-if="avatarNotice" role="status" class="config-notice">
+      <span>{{ avatarNotice }}</span>
+      <button type="button" class="admin-btn admin-btn-ghost admin-btn-sm" @click="avatarNotice = ''">
+        {{ t('button.close') }}
+      </button>
+    </div>
     <div v-if="importError" role="alert" class="config-notice config-notice-error">
       {{ importError }}
     </div>

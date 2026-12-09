@@ -1,7 +1,8 @@
 import type { IPersonConfig } from '@/types/storeType'
+import { resolvePersonAvatar } from '@/utils/avatar'
 import { rgba } from '@/utils/color'
 
-export function useElementStyle(element: HTMLElement, person: IPersonConfig, index: number, patternList: number[], patternColor: string, cardColor: string, cardSize: { width: number, height: number }, textSize: number, mod: 'default' | 'lucky' | 'sphere' = 'default'): HTMLElement {
+export function useElementStyle(element: HTMLElement, person: IPersonConfig, index: number, patternList: number[], patternColor: string, cardColor: string, cardSize: { width: number, height: number }, textSize: number, mod: 'default' | 'lucky' | 'sphere' = 'default', avatarCache?: ReadonlyMap<string, string>): HTMLElement {
   if (patternList.includes(index + 1) && mod === 'default') {
     element.style.backgroundColor = rgba(patternColor, Math.random() * 0.2 + 0.8)
   }
@@ -17,9 +18,13 @@ export function useElementStyle(element: HTMLElement, person: IPersonConfig, ind
   element.style.height = `${cardSize.height}px`
   if (mod === 'lucky') {
     element.className = 'lucky-element-card'
+    element.style.cursor = 'pointer'
   }
   else {
     element.className = 'element-card'
+    element.style.cursor = ''
+    element.title = ''
+    element.onclick = null
   }
   // Replace handlers instead of accumulating listeners on every draw/style update.
   element.onmouseenter = (ev: MouseEvent) => {
@@ -62,8 +67,11 @@ export function useElementStyle(element: HTMLElement, person: IPersonConfig, ind
   }
 
   const avatarEl = element.children[3] as HTMLImageElement
-  if (person.avatar && avatarEl.style.display !== 'none') {
-    avatarEl.src = person.avatar
+  if (avatarEl.style.display !== 'none') {
+    const resolvedAvatar = resolvePersonAvatar(person, avatarCache)
+    if (resolvedAvatar) {
+      avatarEl.src = resolvedAvatar
+    }
   }
   return element
 }

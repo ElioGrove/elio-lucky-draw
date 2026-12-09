@@ -51,3 +51,14 @@ export interface IImage {
   name: string
   url: string
 }
+
+export type DrawAuditAction = 'void_round' | 'void_winner' | 'redraw_winner'
+
+export interface IDrawAuditEntry {
+  id: string
+  time: string
+  action: DrawAuditAction
+  prizeId: string
+  prizeName: string
+  winners: Array<{ uid: string, name: string }>
+}

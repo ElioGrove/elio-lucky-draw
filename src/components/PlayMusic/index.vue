@@ -19,7 +19,10 @@ let loadedUrl = ''
 let playRequest = 0
 let cancelPendingPlay: (() => void) | undefined
 const globalConfig = useStore().globalConfig
+const system = useStore().system
 const { getMusicList: localMusicList, getCurrentMusic: currentMusic, getMusicVolume: musicVolume, getMusicMuted: musicMuted } = storeToRefs(globalConfig)
+const { getDrawStatus: drawStatus } = storeToRefs(system)
+const isDrawLocked = computed(() => drawStatus.value >= 2)
 
 function failPlayback(item: IMusic, key: string) {
   globalConfig.setCurrentMusic(item, true)
@@ -96,6 +99,8 @@ function handleAudioError() {
 }
 
 function enterConfig() {
+  if (isDrawLocked.value)
+    return
   router.push('/config')
 }
 function enterHome() {
@@ -188,9 +193,11 @@ watch(currentMusic, (val) => {
         <svg-icon name="home" size="18px" />
       </button>
     </div>
-    <div v-else class="tooltip tooltip-left" :data-tip="t('tooltip.settingConfiguration')">
+    <div v-else class="tooltip tooltip-left" :data-tip="isDrawLocked ? t('tooltip.drawInProgressLock') : t('tooltip.settingConfiguration')">
       <button
         type="button" class="btn btn-square btn-sm rounded-r-none border-r-0 bg-base-100 shadow-md"
+        :class="isDrawLocked ? 'opacity-40 cursor-not-allowed' : ''"
+        :disabled="isDrawLocked"
         :aria-label="t('tooltip.settingConfiguration')"
         @click="enterConfig"
       >

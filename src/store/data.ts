@@ -1,5 +1,6 @@
 import type { IPersonConfig, IPrizeConfig } from '@/types/storeType'
 
+import { createInitialsAvatar } from '@/utils/avatar'
 import { publicAssetUrl } from '@/utils/mediaStore'
 import { bundledMusicList } from '@/utils/music'
 
@@ -17,10 +18,6 @@ type AvatarGender = 'men' | 'women'
 
 function randomPick<T>(list: T[]): T {
   return list[Math.floor(Math.random() * list.length)]
-}
-
-function randomIntInclusive(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min
 }
 
 // 常见姓氏（足够多以减少重复概率）
@@ -199,8 +196,9 @@ function generateDefaultPersonList(count: number = 50): IPersonConfig[] {
     // uid 也做去重，避免随机碰撞导致重复
     let uid = ''
     for (let tryCount = 0; tryCount < 2000; tryCount++) {
-      uid = generateUid()
-      if (!usedUids.has(uid)) {
+      const candidate = generateUid()
+      if (!usedUids.has(candidate)) {
+        uid = candidate
         usedUids.add(uid)
         break
       }
@@ -209,8 +207,6 @@ function generateDefaultPersonList(count: number = 50): IPersonConfig[] {
       uid = `hx${(100000 + i).toString().padStart(6, '0')}`
       usedUids.add(uid)
     }
-
-    const randomAvatarIndex = randomIntInclusive(1, 99)
 
     // 计算 x, y 坐标（基于17列布局，每行17个）
     const x = (i % 17) + 1
@@ -221,7 +217,7 @@ function generateDefaultPersonList(count: number = 50): IPersonConfig[] {
       name,
       department: randomDepartment,
       identity: randomIdentity,
-      avatar: `https://randomuser.me/api/portraits/${avatarGender}/${randomAvatarIndex}.jpg`,
+      avatar: createInitialsAvatar(name, uid),
       x,
       y,
       id: i,

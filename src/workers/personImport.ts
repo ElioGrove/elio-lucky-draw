@@ -6,6 +6,9 @@ globalThis.onmessage = async (event: MessageEvent<ArrayBuffer>) => {
     globalThis.postMessage({ people: parsePersonWorkbook(event.data) })
   }
   catch (error) {
-    globalThis.postMessage({ error: error instanceof Error && error.message === 'importLimit' ? 'importLimit' : 'importInvalid' })
+    const known = error instanceof Error && ['importLimit', 'importUnsupported'].includes(error.message)
+      ? error.message
+      : 'importInvalid'
+    globalThis.postMessage({ error: known })
   }
 }

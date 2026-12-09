@@ -1,8 +1,13 @@
 import type { ConfigKey } from './configSchema'
 import { ref } from 'vue'
 import { configKeys, parseConfig } from './configSchema'
+import { broadcastStoreChange, isApplyingRemoteSync } from './tabSync'
 
 export const persistenceIssue = ref('')
+
+export function clearPersistenceIssue() {
+  persistenceIssue.value = ''
+}
 const recoveryPrefix = 'luck-recovery-'
 const unreadable = new Map<string, string>()
 
@@ -32,6 +37,9 @@ export const safeConfigStorage: Storage = {
     }
   },
   setItem(key, value) {
+    if (isConfigKey(key) && isApplyingRemoteSync()) {
+      return
+    }
     try {
       const raw = unreadable.get(key)
       if (raw) {
@@ -41,6 +49,11 @@ export const safeConfigStorage: Storage = {
         persistenceIssue.value = 'error.configRecovery'
       }
       localStorage.setItem(key, value)
+      if (isConfigKey(key)) {
+        if (persistenceIssue.value === 'error.storageFull')
+          persistenceIssue.value = ''
+        broadcastStoreChange(key)
+      }
     }
     catch {
       persistenceIssue.value = 'error.storageFull'

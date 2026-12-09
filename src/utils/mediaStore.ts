@@ -8,6 +8,14 @@ export const audioDbStore = localforage.createInstance({
   name: 'audioStore',
 })
 
+export const personDbStore = localforage.createInstance({
+  name: 'personStore',
+})
+
+export const avatarDbStore = localforage.createInstance({
+  name: 'avatarStore',
+})
+
 export function publicAssetUrl(relativePath: string): string {
   const baseUrl = import.meta.env.BASE_URL || '/'
   const normalizedBaseUrl = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`

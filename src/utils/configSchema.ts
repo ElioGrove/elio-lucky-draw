@@ -5,6 +5,15 @@ const integer = (min: number, max: number) => z.number().int().min(min).max(max)
 const id = z.union([z.string(), z.number().finite()])
 const media = z.object({ id, name: z.string(), url: z.string() })
 const batch = z.object({ id: z.string(), count: integer(...numericLimits.prizeCount), isUsedCount: integer(0, numericLimits.prizeCount[1]) })
+const auditWinner = z.object({ uid: z.string(), name: z.string() })
+const auditEntry = z.object({
+  id: z.string(),
+  time: z.string(),
+  action: z.enum(['void_round', 'void_winner', 'redraw_winner']),
+  prizeId: z.string(),
+  prizeName: z.string(),
+  winners: z.array(auditWinner).max(100),
+})
 const prize = z.object({
   id,
   name: z.string(),
@@ -43,7 +52,7 @@ export const configSchemas = {
   globalConfig: z.object({ globalConfig: z.object({
     rowCount: integer(...numericLimits.rowCount),
     isSHowPrizeList: z.boolean(),
-    isShowAvatar: z.boolean().optional(),
+    isShowAvatar: z.boolean().default(false),
     topTitle: z.string(),
     language: z.enum(['en', 'zhCn']),
     theme: z.object({
@@ -66,12 +75,13 @@ export const configSchemas = {
   }) }),
   personConfig: z.object({ personConfig: z.object({
     allPersonList: z.array(person).max(100000),
-    alreadyPersonList: z.array(person).max(100000),
+    alreadyPersonList: z.array(person).max(100000).optional(),
   }).refine(p => new Set(p.allPersonList.map(person => person.id)).size === p.allPersonList.length) }),
   prizeConfig: z.object({ prizeConfig: z.object({
     prizeList: z.array(prize).max(1000),
     currentPrize: prize,
     temporaryPrize: prize,
+    auditLog: z.array(auditEntry).max(10000).default([]),
   }) }),
 }
 export type ConfigKey = keyof typeof configSchemas
@@ -84,8 +94,8 @@ export function hasUnsafeKeys(value: unknown): boolean {
     || (key === 'constructor' && typeof item === 'object') || hasUnsafeKeys(item))
 }
 
-export function parseConfig(key: ConfigKey, value: unknown) {
+export function parseConfig<K extends ConfigKey>(key: K, value: unknown): z.infer<typeof configSchemas[K]> {
   if (hasUnsafeKeys(value))
     throw new Error('Invalid configuration keys')
-  return configSchemas[key].parse(value)
+  return configSchemas[key].parse(value) as z.infer<typeof configSchemas[K]>
 }

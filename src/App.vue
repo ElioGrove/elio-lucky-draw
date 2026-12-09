@@ -1,22 +1,32 @@
 <script setup lang="ts">
+import type { ConfigKey } from '@/utils/configSchema'
 import { storeToRefs } from 'pinia'
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PlayMusic from '@/components/PlayMusic/index.vue'
 import useStore from '@/store'
 import { themeChange } from '@/utils'
+import { createBestEffortBackup, downloadBlob } from '@/utils/backup'
+import { parseConfig } from '@/utils/configSchema'
+import { persistenceIssue } from '@/utils/persistence'
+import { startTabSync } from '@/utils/tabSync'
 
 const BROWSER_TIP_STORAGE_KEY = 'luck-browser-tip-dismissed'
 
 const { t } = useI18n()
 const globalConfig = useStore().globalConfig
 const prizeConfig = useStore().prizeConfig
+const personConfig = useStore().personConfig
 const system = useStore().system
 const { getTheme: localTheme } = storeToRefs(globalConfig)
+const { getDrawStatus: drawStatus } = storeToRefs(system)
 
 const tipDialog = ref<HTMLDialogElement>()
 const isMobileDevice = ref(false)
 const isSupportedBrowser = ref(true)
+const exportingBackup = ref(false)
+const pendingSyncKeys = new Set<ConfigKey>()
+let stopTabSync: (() => void) | undefined
 
 // 设置当前奖列表
 function setCurrentPrize() {
@@ -51,9 +61,64 @@ function dismissTip() {
   catch { /* Ignore storage restrictions in private browsing modes. */ }
 }
 
+async function applyRemoteStore(key: ConfigKey) {
+  if (drawStatus.value === 2 && key !== 'globalConfig') {
+    pendingSyncKeys.add(key)
+    return
+  }
+  if (key === 'personConfig') {
+    await personConfig.hydrateFromStorage()
+    return
+  }
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw)
+      return
+    const parsed = parseConfig(key, JSON.parse(raw))
+    if (key === 'globalConfig' && 'globalConfig' in parsed) {
+      globalConfig.applyRemoteState(parsed.globalConfig as Parameters<typeof globalConfig.applyRemoteState>[0])
+      themeChange(parsed.globalConfig.theme.name)
+    }
+    else if (key === 'prizeConfig' && 'prizeConfig' in parsed) {
+      prizeConfig.applyRemoteState(parsed.prizeConfig)
+    }
+  }
+  catch {
+    // Ignore malformed transient reads during cross-tab sync.
+  }
+}
+
+watch(drawStatus, (status) => {
+  if (status !== 2 && pendingSyncKeys.size > 0) {
+    const keys = [...pendingSyncKeys]
+    pendingSyncKeys.clear()
+    for (const key of keys) {
+      void applyRemoteStore(key)
+    }
+  }
+})
+
+async function exportEmergencyBackup() {
+  if (exportingBackup.value)
+    return
+  exportingBackup.value = true
+  try {
+    const blob = await createBestEffortBackup(
+      { globalConfig: globalConfig.globalConfig },
+      { personConfig: personConfig.personConfig },
+      { prizeConfig: prizeConfig.prizeConfig },
+    )
+    downloadBlob(blob, `luck-emergency-backup-${Date.now()}.json`)
+  }
+  finally {
+    exportingBackup.value = false
+  }
+}
+
 onMounted(() => {
   themeChange(localTheme.value.name)
   setCurrentPrize()
+  stopTabSync = startTabSync(applyRemoteStore)
   isMobileDevice.value = detectMobile()
   isSupportedBrowser.value = detectChromeOrEdge()
   system.setIsMobile(isMobileDevice.value)
@@ -61,9 +126,29 @@ onMounted(() => {
     tipDialog.value?.showModal()
   }
 })
+
+onBeforeUnmount(() => {
+  stopTabSync?.()
+})
 </script>
 
 <template>
+  <div
+    v-if="persistenceIssue"
+    role="alert"
+    data-theme="light"
+    class="fixed inset-x-0 top-0 z-50 flex flex-wrap items-center justify-center gap-3 border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-950 shadow-md"
+  >
+    <span class="font-medium">{{ t(persistenceIssue) }}</span>
+    <button
+      type="button"
+      class="admin-btn admin-btn-primary admin-btn-sm"
+      :disabled="exportingBackup"
+      @click="exportEmergencyBackup"
+    >
+      {{ t('button.exportBackupNow') }}
+    </button>
+  </div>
   <dialog ref="tipDialog" class="border-none modal" @close="dismissTip">
     <div class="modal-box">
       <h3 class="text-lg font-bold">

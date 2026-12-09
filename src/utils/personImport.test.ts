@@ -64,4 +64,30 @@ describe('bounded participant import', () => {
     const fakeHtml = new TextEncoder().encode('<html><body><table><tr><td>1</td></tr></table></body></html>').buffer
     await expect(checkWorkbookArchive(fakeHtml)).rejects.toThrow('importInvalid')
   })
+
+  it('preserves formatted leading zeros in numeric uid cells', async () => {
+    const book = XLSX.utils.book_new()
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ['编号', '姓名'],
+      [{ t: 'n', v: 7, z: '00000' }, 'Alice'],
+    ])
+    XLSX.utils.book_append_sheet(book, sheet, 'People')
+    const data = XLSX.write(book, { type: 'array', bookType: 'xlsx', compression: false }) as ArrayBuffer
+    await checkWorkbookArchive(data)
+    expect(parsePersonWorkbook(data)[0].uid).toBe('00007')
+  })
+
+  it('throws importUnsupported when DecompressionStream is unavailable for deflated xlsx', async () => {
+    const book = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet([{ Number: '1', Name: 'A' }]), 'People')
+    const data = XLSX.write(book, { type: 'array', bookType: 'xlsx', compression: true }) as ArrayBuffer
+    const original = globalThis.DecompressionStream
+    ;(globalThis as unknown as Record<string, unknown>).DecompressionStream = undefined
+    try {
+      await expect(checkWorkbookArchive(data)).rejects.toThrow('importUnsupported')
+    }
+    finally {
+      ;(globalThis as unknown as Record<string, unknown>).DecompressionStream = original
+    }
+  })
 })

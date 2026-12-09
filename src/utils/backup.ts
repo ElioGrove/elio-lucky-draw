@@ -1,11 +1,15 @@
 import z from 'zod'
+import { getStoredAvatarKey } from './avatar'
 import { configSchemas, hasUnsafeKeys, parseConfig } from './configSchema'
-import { audioDbStore, imageDbStore } from './mediaStore'
+import { audioDbStore, avatarDbStore, imageDbStore, personDbStore } from './mediaStore'
+import { PERSON_STORAGE_KEY } from './personStorage'
 
 export const maxBackupSize = 200 * 1024 * 1024
 const imageStore = imageDbStore
 const audioStore = audioDbStore
+const avatarStore = avatarDbStore
 const mediaEntries = z.array(z.tuple([z.string(), z.string()])).max(1000)
+const avatarEntries = z.array(z.tuple([z.string(), z.string()])).max(20000)
 const schema = z.object({
   format: z.literal('luck-backup'),
   version: z.literal(1),
@@ -15,6 +19,7 @@ const schema = z.object({
   prizes: configSchemas.prizeConfig,
   images: mediaEntries,
   audio: mediaEntries,
+  avatars: avatarEntries.default([]),
 })
 export type Backup = z.infer<typeof schema>
 
@@ -22,7 +27,7 @@ export function validateBackup(value: unknown): Backup {
   if (hasUnsafeKeys(value))
     throw new Error('Invalid backup keys')
   const backup = schema.parse(value)
-  for (const [entries, prefix] of [[backup.images, 'image/'], [backup.audio, 'audio/']] as const) {
+  for (const [entries, prefix] of [[backup.images, 'image/'], [backup.audio, 'audio/'], [backup.avatars, 'image/']] as const) {
     if (new Set(entries.map(([key]) => key)).size !== entries.length
       || entries.some(([key, data]) => !key || !data.startsWith(`data:${prefix}`))) {
       throw new Error('Invalid media')
@@ -30,12 +35,17 @@ export function validateBackup(value: unknown): Backup {
   }
   const imageKeys = new Set(backup.images.map(([key]) => key))
   const audioKeys = new Set(backup.audio.map(([key]) => key))
+  const avatarKeys = new Set(backup.avatars.map(([key]) => key))
   const global = backup.global.globalConfig
   const pictures = [...backup.prizes.prizeConfig.prizeList, backup.prizes.prizeConfig.currentPrize, backup.prizes.prizeConfig.temporaryPrize].map(p => p.picture)
   pictures.push({ id: global.theme.background.id ?? '', name: global.theme.background.name ?? '', url: global.theme.background.url ?? '' })
   if (global.imageList.some(m => m.url === 'Storage' && !imageKeys.has(String(m.id)))
     || pictures.some(m => m.url === 'Storage' && !imageKeys.has(String(m.id)))
-    || global.musicList.some(m => m.url === 'Storage' && !audioKeys.has(m.name))) {
+    || global.musicList.some(m => m.url === 'Storage' && !audioKeys.has(m.name))
+    || backup.people.personConfig.allPersonList.some((p) => {
+      const key = getStoredAvatarKey(p.avatar)
+      return key !== null && !avatarKeys.has(key)
+    })) {
     throw new Error('Missing media')
   }
   return backup
@@ -53,8 +63,8 @@ async function readMedia(store: LocalForage) {
 
 export async function createBackup(global: unknown, people: unknown, prizes: unknown) {
   const snapshot = JSON.parse(JSON.stringify({ global, people, prizes }))
-  const [images, audio] = await Promise.all([readMedia(imageStore), readMedia(audioStore)])
-  const backup = validateBackup({ format: 'luck-backup', version: 1, createdAt: new Date().toISOString(), ...snapshot, images, audio })
+  const [images, audio, avatars] = await Promise.all([readMedia(imageStore), readMedia(audioStore), readMedia(avatarStore)])
+  const backup = validateBackup({ format: 'luck-backup', version: 1, createdAt: new Date().toISOString(), ...snapshot, images, audio, avatars })
   const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' })
   if (blob.size > maxBackupSize)
     throw new Error('Backup exceeds size limit')
@@ -88,10 +98,15 @@ export function downloadBlob(blob: Blob, filename: string) {
 
 // Keep a rollback copy of every affected value until all writes complete.
 export async function restoreBackup(backup: Backup) {
-  const stores = [[imageStore, backup.images], [audioStore, backup.audio]] as const
+  const stores = [[imageStore, backup.images], [audioStore, backup.audio], [avatarStore, backup.avatars]] as const
   const oldMedia: Array<[LocalForage, string, string | null]> = []
-  const configs = [['globalConfig', backup.global], ['personConfig', backup.people], ['prizeConfig', backup.prizes]] as const
+  const configs = [['globalConfig', backup.global], ['prizeConfig', backup.prizes]] as const
   const oldConfig = configs.map(([key]) => [key, localStorage.getItem(key)] as const)
+  const oldLegacyPerson = localStorage.getItem(PERSON_STORAGE_KEY)
+  let oldIdbPerson: unknown = null
+  let touchedIdbPerson = false
+  let removedLegacyPerson = false
+
   try {
     for (const [key, raw] of oldConfig) {
       if (!raw)
@@ -102,6 +117,17 @@ export async function restoreBackup(backup: Backup) {
       catch {
         try {
           localStorage.setItem(`luck-recovery-${key}`, raw)
+        }
+        catch { /* Ignore quota errors while preserving damaged bytes so restore can proceed. */ }
+      }
+    }
+    if (oldLegacyPerson) {
+      try {
+        parseConfig('personConfig', JSON.parse(oldLegacyPerson))
+      }
+      catch {
+        try {
+          localStorage.setItem(`luck-recovery-${PERSON_STORAGE_KEY}`, oldLegacyPerson)
         }
         catch { /* Ignore quota errors while preserving damaged bytes so restore can proceed. */ }
       }
@@ -119,11 +145,29 @@ export async function restoreBackup(backup: Backup) {
         await store.setItem(key, value)
       }
     }
+    oldIdbPerson = await personDbStore.getItem(PERSON_STORAGE_KEY)
+    const normalizedPeople = {
+      personConfig: {
+        allPersonList: backup.people.personConfig.allPersonList,
+      },
+    }
+    touchedIdbPerson = true
+    await personDbStore.setItem(PERSON_STORAGE_KEY, normalizedPeople)
+    if (oldLegacyPerson !== null) {
+      localStorage.removeItem(PERSON_STORAGE_KEY)
+      removedLegacyPerson = true
+    }
     for (const [key, value] of configs) localStorage.setItem(key, JSON.stringify(value))
   }
   catch (error) {
     const rollback = await Promise.allSettled([
       ...oldMedia.map(([store, key, value]) => value === null ? store.removeItem(key) : store.setItem(key, value)),
+      ...(touchedIdbPerson
+        ? [oldIdbPerson === null ? personDbStore.removeItem(PERSON_STORAGE_KEY) : personDbStore.setItem(PERSON_STORAGE_KEY, oldIdbPerson)]
+        : []),
+      ...(removedLegacyPerson && oldLegacyPerson !== null
+        ? [Promise.resolve().then(() => localStorage.setItem(PERSON_STORAGE_KEY, oldLegacyPerson))]
+        : []),
       ...oldConfig.map(([key, value]) => Promise.resolve().then(() => value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value))),
     ])
     if (rollback.some(result => result.status === 'rejected'))

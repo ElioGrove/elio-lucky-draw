@@ -109,7 +109,7 @@ function resetPattern() {
 async function resetData() {
   const previous = await createBestEffortBackup({ globalConfig: globalConfig.globalConfig }, { personConfig: personConfig.personConfig }, { prizeConfig: prizeConfig.prizeConfig })
   downloadBlob(previous, `luck-before-reset-${Date.now()}.json`)
-  await restoreBackup(validateBackup({ format: 'luck-backup', version: 1, createdAt: new Date().toISOString(), global: createDefaultGlobalConfig(), people: { personConfig: { allPersonList: [], alreadyPersonList: [] } }, prizes: { prizeConfig: createDefaultPrizeConfig() }, images: [], audio: [] }))
+  await restoreBackup(validateBackup({ format: 'luck-backup', version: 1, createdAt: new Date().toISOString(), global: createDefaultGlobalConfig(), people: { personConfig: { allPersonList: [] } }, prizes: { prizeConfig: createDefaultPrizeConfig() }, images: [], audio: [] }))
   window.location.reload()
 }
 

@@ -147,4 +147,47 @@ describe('draw state consistency', () => {
     expect(personStore.getAlreadyPersonDetail).toHaveLength(1)
     expect(personStore.getAlreadyPersonList[0].prizeName).toHaveLength(2)
   })
+
+  it('revokes a single prize from a multi-prize winner without wiping their other prizes', () => {
+    const personStore = usePersonConfig()
+    const prizeStore = usePrizeConfig()
+    const prizeA = prizeStore.prizeConfig.prizeList[0]
+    const prizeB = prizeStore.prizeConfig.prizeList[1]
+    const person = createPerson()
+    personStore.addNotPersonList([person])
+
+    prizeStore.commitRoundWin(prizeA.id, 1)
+    personStore.addAlreadyPersonList([person], prizeA)
+    prizeStore.commitRoundWin(prizeB.id, 1)
+    personStore.addAlreadyPersonList([person], prizeB)
+
+    personStore.moveSinglePrizeToNot(person, prizeB.id)
+
+    expect(person.isWin).toBe(true)
+    expect(person.prizeId).toEqual([String(prizeA.id)])
+    expect(prizeA.isUsedCount).toBe(1)
+    expect(prizeB.isUsedCount).toBe(0)
+  })
+
+  it('clears associated winners when a prize is deleted or all prizes are reset', () => {
+    const personStore = usePersonConfig()
+    const prizeStore = usePrizeConfig()
+    const prizeA = prizeStore.prizeConfig.prizeList[0]
+    const prizeB = prizeStore.prizeConfig.prizeList[1]
+    const person1 = createPerson()
+    const person2 = { ...createPerson(), id: 2, uid: 'P002', name: 'Person Two' }
+    personStore.addNotPersonList([person1, person2])
+
+    personStore.addAlreadyPersonList([person1], prizeA)
+    personStore.addAlreadyPersonList([person2], prizeB)
+
+    prizeStore.deletePrizeConfig(prizeA.id)
+    expect(person1.isWin).toBe(false)
+    expect(person1.prizeId).toEqual([])
+    expect(person2.isWin).toBe(true)
+
+    prizeStore.resetDefault()
+    expect(person2.isWin).toBe(false)
+    expect(personStore.getAlreadyPersonList).toHaveLength(0)
+  })
 })

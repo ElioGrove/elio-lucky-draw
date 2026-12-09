@@ -2,7 +2,8 @@ import type { IPersonConfig, IPrizeConfig } from '@/types/storeType'
 
 import dayjs from 'dayjs'
 import { defineStore } from 'pinia'
-import { safeConfigStorage } from '@/utils/persistence'
+import { loadPersonConfig } from '@/utils/personStorage'
+import { runAsRemoteSync } from '@/utils/tabSync'
 import { getDefaultPersonList } from './data'
 import { usePrizeConfig } from './prizeConfig'
 
@@ -11,7 +12,6 @@ export const usePersonConfig = defineStore('person', {
     return {
       personConfig: {
         allPersonList: [] as IPersonConfig[],
-        alreadyPersonList: [] as IPersonConfig[],
       },
     }
   },
@@ -27,15 +27,17 @@ export const usePersonConfig = defineStore('person', {
         return !item.prizeId.includes(String(currentPrize.id))
       })
     },
-    // 获取已中奖人员名单
+    // 获取已中奖人员名单（单一事实来源）
     getAlreadyPersonList(state) {
       return state.personConfig.allPersonList.filter((item: IPersonConfig) => {
         return item.isWin === true
       })
     },
-    // 获取中奖人员详情
+    // 兼容旧引用：与 getAlreadyPersonList 保持一致，避免冗余副本漂移
     getAlreadyPersonDetail(state) {
-      return state.personConfig.alreadyPersonList
+      return state.personConfig.allPersonList.filter((item: IPersonConfig) => {
+        return item.isWin === true
+      })
     },
     // 获取未中奖人员名单
     getNotPersonList(state) {
@@ -45,6 +47,16 @@ export const usePersonConfig = defineStore('person', {
     },
   },
   actions: {
+    async hydrateFromStorage() {
+      const loaded = await loadPersonConfig()
+      if (!loaded)
+        return
+      await runAsRemoteSync(() => {
+        this.personConfig = {
+          allPersonList: loaded.allPersonList,
+        }
+      })
+    },
     updatePersonLayout(rowCount: number) {
       this.personConfig.allPersonList.forEach((person, index) => {
         person.x = index % rowCount + 1
@@ -62,28 +74,22 @@ export const usePersonConfig = defineStore('person', {
     },
     // 添加已中奖人员
     addAlreadyPersonList(personList: IPersonConfig[], prize: IPrizeConfig | null) {
-      if (personList.length <= 0) {
+      if (personList.length <= 0 || prize == null) {
         return
       }
       const peopleById = new Map(this.personConfig.allPersonList.map(item => [item.id, item]))
-      const alreadyIds = new Set(this.personConfig.alreadyPersonList.map(item => item.id))
       const prizeTime = dayjs().format('YYYY-MM-DD HH:mm:ss')
       personList.forEach((person: IPersonConfig) => {
         const item = peopleById.get(person.id)
-        if (item && prize != null) {
+        if (item) {
           item.isWin = true
           item.prizeName.push(prize.name)
           item.prizeTime.push(prizeTime)
           item.prizeId.push(String(prize.id))
         }
-        const winner = item ?? person
-        if (!alreadyIds.has(winner.id)) {
-          this.personConfig.alreadyPersonList.push(winner)
-          alreadyIds.add(winner.id)
-        }
       })
     },
-    // 从已中奖移动到未中奖
+    // 从已中奖移动到未中奖（撤回该人员全部中奖记录并回滚奖项进度）
     moveAlreadyToNot(person: IPersonConfig) {
       if (person.id === undefined || person.id == null) {
         return
@@ -96,10 +102,75 @@ export const usePersonConfig = defineStore('person', {
       stored.prizeName = []
       stored.prizeTime = []
       stored.prizeId = []
-      this.personConfig.alreadyPersonList = this.personConfig.alreadyPersonList.filter((item: IPersonConfig) =>
-        item.id !== person.id,
-      )
       usePrizeConfig().rollbackPrizeWins(prizeIds)
+    },
+    // 仅撤回某位中奖人在单个奖项上的记录并回滚对应奖项进度
+    moveSinglePrizeToNot(person: IPersonConfig, prizeId: number | string) {
+      if (person.id === undefined || person.id == null) {
+        return
+      }
+      const removed = this.revokePrizeWin([person.id], prizeId)
+      if (removed > 0) {
+        usePrizeConfig().rollbackPrizeWins([prizeId])
+      }
+    },
+    // 仅撤销指定人员在指定奖项上的最近一次中奖记录（保留该人员在其他奖项上的记录）
+    revokePrizeWin(personIds: number[], prizeId: number | string): number {
+      if (personIds.length <= 0) {
+        return 0
+      }
+      const targetPrizeId = String(prizeId)
+      const idSet = new Set(personIds)
+      let removedCount = 0
+      for (const stored of this.personConfig.allPersonList) {
+        if (!idSet.has(stored.id))
+          continue
+        const idx = stored.prizeId.lastIndexOf(targetPrizeId)
+        if (idx === -1)
+          continue
+        stored.prizeId.splice(idx, 1)
+        stored.prizeName.splice(idx, 1)
+        stored.prizeTime.splice(idx, 1)
+        stored.isWin = stored.prizeId.length > 0
+        removedCount++
+      }
+      return removedCount
+    },
+    // 清除指定奖项在全体人员上的中奖记录（用于重置/删除奖项时保持数据一致）
+    clearPrizeWins(prizeId: number | string): number {
+      const targetPrizeId = String(prizeId)
+      let affected = 0
+      for (const stored of this.personConfig.allPersonList) {
+        if (!stored.prizeId.includes(targetPrizeId))
+          continue
+        const nextIds: string[] = []
+        const nextNames: string[] = []
+        const nextTimes: string[] = []
+        for (let i = 0; i < stored.prizeId.length; i++) {
+          if (stored.prizeId[i] !== targetPrizeId) {
+            nextIds.push(stored.prizeId[i])
+            if (i < stored.prizeName.length)
+              nextNames.push(stored.prizeName[i])
+            if (i < stored.prizeTime.length)
+              nextTimes.push(stored.prizeTime[i])
+          }
+        }
+        stored.prizeId = nextIds
+        stored.prizeName = nextNames
+        stored.prizeTime = nextTimes
+        stored.isWin = nextIds.length > 0
+        affected++
+      }
+      return affected
+    },
+    countWinnersForPrize(prizeId: number | string): number {
+      const targetPrizeId = String(prizeId)
+      let count = 0
+      for (const stored of this.personConfig.allPersonList) {
+        if (stored.prizeId.includes(targetPrizeId))
+          count++
+      }
+      return count
     },
     // 删除指定人员
     deletePerson(person: IPersonConfig) {
@@ -109,52 +180,40 @@ export const usePersonConfig = defineStore('person', {
           return
         const prizeIds = [...stored.prizeId]
         this.personConfig.allPersonList = this.personConfig.allPersonList.filter((item: IPersonConfig) => item.id !== person.id)
-        this.personConfig.alreadyPersonList = this.personConfig.alreadyPersonList.filter((item: IPersonConfig) => item.id !== person.id)
         usePrizeConfig().rollbackPrizeWins(prizeIds)
       }
     },
     // 删除所有人员
     deleteAllPerson() {
       this.personConfig.allPersonList = []
-      this.personConfig.alreadyPersonList = []
     },
-
     // 删除所有人员
     resetPerson() {
       this.deleteAllPerson()
     },
     // 重置已中奖人员
     resetAlreadyPerson() {
-      // 把已中奖人员合并到未中奖人员，要验证是否已存在
       this.personConfig.allPersonList.forEach((item: IPersonConfig) => {
         item.isWin = false
         item.prizeName = []
         item.prizeTime = []
         item.prizeId = []
       })
-      this.personConfig.alreadyPersonList = []
     },
     setDefaultPersonList() {
       // 每次调用时生成新的随机数据
       this.personConfig.allPersonList = getDefaultPersonList(50)
-      this.personConfig.alreadyPersonList = []
+    },
+    applyRemoteState(next: { allPersonList: IPersonConfig[] }) {
+      this.personConfig = {
+        allPersonList: next.allPersonList ?? [],
+      }
     },
     // 重置所有配置
     reset() {
       this.personConfig = {
         allPersonList: [] as IPersonConfig[],
-        alreadyPersonList: [] as IPersonConfig[],
       }
     },
-  },
-  persist: {
-    enabled: true,
-    strategies: [
-      {
-        // 如果要存储在localStorage中
-        storage: safeConfigStorage,
-        key: 'personConfig',
-      },
-    ],
   },
 })

@@ -80,15 +80,28 @@ function confirmTogglePrizeStatus(item: IPrizeConfig, event: Event) {
   const input = event.target as HTMLInputElement
   // Keep checkbox visually synced to current state until confirmed.
   input.checked = item.isUsed
+  const winnerCount = personConfig.countWinnersForPrize(item.id)
+  const prizeName = item.name || t('data.prizeName')
   const msg = item.isUsed
-    ? t('dialog.togglePrizeReset', { name: item.name || t('data.prizeName') })
-    : t('dialog.togglePrizeDone', { name: item.name || t('data.prizeName') })
+    ? (winnerCount > 0
+        ? t('dialog.togglePrizeResetWithWinners', { name: prizeName, count: winnerCount })
+        : t('dialog.togglePrizeReset', { name: prizeName }))
+    : t('dialog.togglePrizeDone', { name: prizeName })
   confirmDialog.value?.open(
     msg,
     () => {
-      item.isUsedCount = item.isUsed ? 0 : item.count
-      item.separateCount.countList = []
-      item.isUsed = !item.isUsed
+      if (item.isUsed) {
+        // Reopening a prize clears its existing win records so actual winners cannot exceed quota.
+        personConfig.clearPrizeWins(item.id)
+        item.isUsedCount = 0
+        item.separateCount.countList = []
+        item.isUsed = false
+      }
+      else {
+        // Marking as completed skips remaining slots without fabricating drawn counts.
+        item.separateCount.countList = []
+        item.isUsed = true
+      }
       prizeConfig.selectNextAvailablePrize(true)
     },
     { title: t('table.isDone'), variant: 'warning' },
@@ -135,8 +148,13 @@ function sort(item: IPrizeConfig, isUp: number) {
 }
 
 function confirmDelItem(item: IPrizeConfig) {
+  const winnerCount = personConfig.countWinnersForPrize(item.id)
+  const prizeName = item.name || t('data.prizeName')
+  const message = winnerCount > 0
+    ? t('dialog.deletePrizeWithWinners', { name: prizeName, count: winnerCount })
+    : t('dialog.deletePrize', { name: prizeName })
   confirmDialog.value?.open(
-    t('dialog.deletePrize', { name: item.name || t('data.prizeName') }),
+    message,
     () => prizeConfig.deletePrizeConfig(item.id),
     { title: t('button.delete'), confirmText: t('button.delete'), variant: 'error' },
   )

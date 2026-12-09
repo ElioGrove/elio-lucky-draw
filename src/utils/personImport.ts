@@ -12,7 +12,8 @@ export function parsePersonWorkbook(buffer: ArrayBuffer) {
   const range = XLSX.utils.decode_range(sheet['!fullref'] || sheet['!ref'])
   if (range.e.r - range.s.r > importLimits.rows || range.e.c >= importLimits.columns)
     throw new Error('importLimit')
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' })
+  // Use formatted cell text (raw: false) so leading zeros and long numeric IDs do not lose precision.
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '', raw: false })
   const mapping: Record<string, string> = {
     编号: 'uid',
     姓名: 'name',
@@ -83,6 +84,8 @@ export async function checkWorkbookArchive(buffer: ArrayBuffer) {
     if (start + compressedSize > directoryStart)
       throw new Error('importInvalid')
     const bytes = new Blob([buffer.slice(start, start + compressedSize)]).stream()
+    if (method === 8 && typeof DecompressionStream !== 'function')
+      throw new Error('importUnsupported')
     const reader = (method === 0 ? bytes : method === 8 ? bytes.pipeThrough(new DecompressionStream('deflate-raw')) : null)?.getReader()
     if (!reader)
       throw new Error('importInvalid')

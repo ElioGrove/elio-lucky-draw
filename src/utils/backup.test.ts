@@ -4,7 +4,7 @@ import useStore from '@/store'
 import { createBestEffortBackup, restoreBackup, validateBackup } from './backup'
 import { getRecoveryData, safeConfigStorage } from './persistence'
 
-const db = vi.hoisted(() => new Map<string, Map<string, string>>())
+const db = vi.hoisted(() => new Map<string, Map<string, unknown>>())
 const fail = vi.hoisted(() => ({ next: false }))
 vi.mock('localforage', () => ({ default: { createInstance: ({ name }: { name: string }) => {
   if (!db.has(name))
@@ -13,7 +13,7 @@ vi.mock('localforage', () => ({ default: { createInstance: ({ name }: { name: st
     keys: async () => [...db.get(name)!.keys()],
     getItem: async (key: string) => db.get(name)!.get(key) ?? null,
     removeItem: async (key: string) => { db.get(name)!.delete(key) },
-    setItem: async (key: string, value: string) => {
+    setItem: async (key: string, value: unknown) => {
       if (fail.next) {
         fail.next = false
         throw new Error('QuotaExceededError')
@@ -62,13 +62,16 @@ describe('backup restoration and damaged storage', () => {
     backup.global.globalConfig.imageList.push({ id: 'missing', name: 'missing', url: 'Storage' })
     expect(() => validateBackup(backup)).toThrow('Missing media')
   })
-  it('restores uploaded media and configuration as one complete event', async () => {
+  it('restores uploaded media, IndexedDB people, and configuration as one complete event', async () => {
     const backup = fixture()
     backup.images = [['new', 'data:image/png;base64,AA==']]
     db.get('imgStore')!.set('old', 'data:image/png;base64,BB==')
+    localStorage.setItem('personConfig', JSON.stringify(backup.people))
     await restoreBackup(validateBackup(backup))
     expect([...db.get('imgStore')!.keys()]).toEqual(['new'])
     expect(JSON.parse(localStorage.getItem('prizeConfig')!)).toEqual(backup.prizes)
+    expect(db.get('personStore')!.get('personConfig')).toEqual({ personConfig: { allPersonList: backup.people.personConfig.allPersonList } })
+    expect(localStorage.getItem('personConfig')).toBeNull()
   })
   it('rolls back old media and configuration when a write fails', async () => {
     const backup = fixture()
@@ -103,19 +106,20 @@ describe('backup restoration and damaged storage', () => {
     expect(snapshot.global).toEqual(backup.global)
   })
 
-  it('rolls back media and earlier configuration writes when persistence fails midway', async () => {
+  it('rolls back media, IndexedDB people, and earlier configuration writes when persistence fails midway', async () => {
     const old = fixture()
     const next = fixture()
     next.global.globalConfig.topTitle = 'Replacement'
     next.images = [['new', 'data:image/png;base64,AA==']]
-    for (const [key, value] of [['globalConfig', old.global], ['personConfig', old.people], ['prizeConfig', old.prizes]] as const) {
+    for (const [key, value] of [['globalConfig', old.global], ['prizeConfig', old.prizes]] as const) {
       localStorage.setItem(key, JSON.stringify(value))
     }
+    db.get('personStore')!.set('personConfig', old.people)
     db.get('imgStore')!.set('old', 'data:image/png;base64,BB==')
     const write = Storage.prototype.setItem
     let failed = false
     const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
-      if (key === 'personConfig' && !failed) {
+      if (key === 'prizeConfig' && !failed) {
         failed = true
         throw new DOMException('Full', 'QuotaExceededError')
       }
@@ -124,7 +128,7 @@ describe('backup restoration and damaged storage', () => {
     try {
       await expect(restoreBackup(validateBackup(next))).rejects.toThrow('Full')
       expect(JSON.parse(localStorage.getItem('globalConfig')!)).toEqual(old.global)
-      expect(JSON.parse(localStorage.getItem('personConfig')!)).toEqual(old.people)
+      expect(db.get('personStore')!.get('personConfig')).toEqual(old.people)
       expect([...db.get('imgStore')!.entries()]).toEqual([['old', 'data:image/png;base64,BB==']])
     }
     finally { spy.mockRestore() }

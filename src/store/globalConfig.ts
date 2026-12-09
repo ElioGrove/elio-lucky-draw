@@ -256,6 +256,28 @@ export const useGlobalConfig = defineStore('global', {
     setBackground(background: Partial<IImage>) {
       this.globalConfig.theme.background = background
     },
+    applyRemoteState(next: Partial<ReturnType<typeof createDefaultGlobalConfig>['globalConfig']>) {
+      const defaults = createDefaultGlobalConfig().globalConfig
+      const merged = {
+        ...defaults,
+        ...next,
+        theme: {
+          ...defaults.theme,
+          ...next.theme,
+        },
+        musicList: (next.musicList ?? defaults.musicList).map(m => ({ ...m, id: String(m.id) })),
+        imageList: (next.imageList ?? defaults.imageList).map(img => ({ ...img, id: String(img.id) })),
+      }
+      this.globalConfig = merged
+      i18n.global.locale.value = merged.language
+      const exists = merged.musicList.find(m => m.id === this.currentMusic.item?.id)
+      if (!exists) {
+        this.currentMusic = {
+          item: merged.musicList[0] ?? ({ id: '', name: '', url: '' } as IMusic),
+          paused: true,
+        }
+      }
+    },
     // 重置所有配置
     reset() {
       const defaults = createDefaultGlobalConfig()
