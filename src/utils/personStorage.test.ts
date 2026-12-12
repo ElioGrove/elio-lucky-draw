@@ -1,6 +1,7 @@
 import type { IPersonConfig } from '@/types/storeType'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearPersistenceIssue, persistenceIssue } from './persistence'
+import { personDbStore } from './mediaStore'
+import { clearPersistenceIssue, persistenceIssue, safeConfigStorage } from './persistence'
 import { flushPersonWrites, loadPersonConfig, PERSON_STORAGE_KEY, savePersonConfig } from './personStorage'
 
 const idb = vi.hoisted(() => new Map<string, unknown>())
@@ -36,6 +37,33 @@ describe('personStorage (IndexedDB migration & large roster)', () => {
     idb.clear()
     localStorage.clear()
     clearPersistenceIssue()
+  })
+
+  it('keeps a failed prize write visible until that key is saved', async () => {
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+      throw new Error('quota')
+    })
+    try {
+      safeConfigStorage.setItem('prizeConfig', '{}')
+      await savePersonConfig([makePerson(0)])
+      safeConfigStorage.setItem('globalConfig', '{}')
+      expect(persistenceIssue.value).toBe('error.storageFull')
+      safeConfigStorage.setItem('prizeConfig', '{}')
+      expect(persistenceIssue.value).toBe('')
+    }
+    finally { write.mockRestore() }
+  })
+
+  it('keeps a failed roster write visible across successful prize updates', async () => {
+    const write = vi.spyOn(personDbStore, 'setItem').mockRejectedValueOnce(new Error('quota'))
+    try {
+      await savePersonConfig([makePerson(1)])
+      safeConfigStorage.setItem('prizeConfig', '{}')
+      expect(persistenceIssue.value).toBe('error.storageFull')
+      await savePersonConfig([makePerson(1)])
+      expect(persistenceIssue.value).toBe('')
+    }
+    finally { write.mockRestore() }
   })
 
   it('migrates legacy localStorage personConfig into IndexedDB and frees localStorage', async () => {

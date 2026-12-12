@@ -8,7 +8,7 @@ import { storeToRefs } from 'pinia'
 import { Object3D, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { CSS3DObject, CSS3DRenderer } from 'three-css3d'
 import { TrackballControls } from 'three/examples/jsm/controls/TrackballControls.js'
-import { onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
@@ -22,6 +22,7 @@ import { rgba } from '@/utils/color'
 import { escapeHtml } from '@/utils/html'
 import { publicAssetUrl } from '@/utils/mediaStore'
 import { persistenceIssue } from '@/utils/persistence'
+import { flushPersonWrites } from '@/utils/personStorage'
 import { sampleWithoutReplacement } from '@/utils/random'
 import { getDrawCount } from '@/utils/validation'
 import PrizeList from './PrizeList.vue'
@@ -467,11 +468,7 @@ function beginDraw(count: number) {
   currentStatus.value = 2
   rollBall(10, 3000)
 }
-// 开始抽奖
-function startLottery() {
-  if (!canOperate.value || currentStatus.value !== 1) {
-    return
-  }
+function storageBlocksDraw() {
   if (persistenceIssue.value) {
     toast.open({
       message: escapeHtml(t('error.storageBlockedDraw')),
@@ -479,8 +476,14 @@ function startLottery() {
       position: 'top-right',
       duration: 10000,
     })
-    return
+    return true
   }
+  return false
+}
+// 开始抽奖
+function startLottery() {
+  if (!canOperate.value || currentStatus.value !== 1 || storageBlocksDraw())
+    return
   // 验证是否已抽完全部奖项
   if (!currentPrize.value?.isShow || currentPrize.value.isUsed) {
     toast.open({
@@ -513,7 +516,7 @@ function startLottery() {
     confirmDialog.value?.open(
       t('dialog.partialDrawConfirm', { available, planned: drawCount }),
       () => {
-        if (!canOperate.value || currentStatus.value !== 1)
+        if (!canOperate.value || currentStatus.value !== 1 || storageBlocksDraw())
           return
         personPool.value = currentPrize.value.isAll ? notThisPrizePersonList.value : notPersonList.value
         const count = Math.min(available, personPool.value.length)
@@ -537,7 +540,7 @@ function bindWinnerCardRedraw(element: HTMLElement, cardIndex: number) {
 }
 
 function handleWinnerCardClick(slotIndex: number) {
-  if (!canOperate.value || currentStatus.value !== 3 || !committedRound.value)
+  if (!canOperate.value || currentStatus.value !== 3 || !committedRound.value || storageBlocksDraw())
     return
   const round = committedRound.value
   const target = luckyTargets.value[slotIndex]
@@ -557,7 +560,7 @@ function handleWinnerCardClick(slotIndex: number) {
       ? t('dialog.redrawWinnerConfirm', { name: target.name, prize: round.prizeName })
       : t('dialog.voidSingleWinnerConfirm', { name: target.name, prize: round.prizeName }),
     () => {
-      if (!committedRound.value || committedRound.value !== round)
+      if (!committedRound.value || committedRound.value !== round || storageBlocksDraw())
         return
       const currentTarget = luckyTargets.value[slotIndex]
       const currentCardIdx = luckyCardList.value[slotIndex]
@@ -847,12 +850,15 @@ function centerFire(particleRatio: number, opts: ConfettiOptions) {
   })
 }
 
-function setDefaultPersonList() {
+async function setDefaultPersonList() {
   personConfig.setDefaultPersonList()
   personConfig.updatePersonLayout(globalConfig.getRowCount)
   prizeConfig.resetDrawProgress()
-  // 刷新页面
-  window.location.reload()
+  // Pinia schedules the roster subscription before the next Vue tick.
+  await nextTick()
+  await flushPersonWrites()
+  if (!disposed && !persistenceIssue.value)
+    window.location.reload()
 }
 // 随机替换数据
 function randomBallData(mod: 'default' | 'sphere' = 'default') {

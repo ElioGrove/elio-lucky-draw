@@ -2,7 +2,7 @@ import type { IPersonConfig } from '@/types/storeType'
 import { toRaw } from 'vue'
 import { parseConfig } from './configSchema'
 import { personDbStore } from './mediaStore'
-import { persistenceIssue } from './persistence'
+import { persistenceIssue, recordStorageWrite } from './persistence'
 import { broadcastStoreChange, isApplyingRemoteSync } from './tabSync'
 
 export const PERSON_STORAGE_KEY = 'personConfig'
@@ -96,12 +96,11 @@ export function savePersonConfig(allPersonList: readonly IPersonConfig[]): Promi
   writeQueue = writeQueue.then(async () => {
     try {
       await personDbStore.setItem(PERSON_STORAGE_KEY, payload)
-      if (persistenceIssue.value === 'error.storageFull')
-        persistenceIssue.value = ''
+      recordStorageWrite(PERSON_STORAGE_KEY, true)
       broadcastStoreChange('personConfig')
     }
     catch {
-      persistenceIssue.value = 'error.storageFull'
+      recordStorageWrite(PERSON_STORAGE_KEY, false)
     }
   })
 

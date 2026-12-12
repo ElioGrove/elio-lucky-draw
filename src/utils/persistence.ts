@@ -4,8 +4,20 @@ import { configKeys, parseConfig } from './configSchema'
 import { broadcastStoreChange, isApplyingRemoteSync } from './tabSync'
 
 export const persistenceIssue = ref('')
+const failedWrites = new Set<string>()
+
+export function recordStorageWrite(key: string, success: boolean) {
+  if (success)
+    failedWrites.delete(key)
+  else
+    failedWrites.add(key)
+  // An unrelated successful write must not hide a failed draw or recovery warning.
+  if (persistenceIssue.value !== 'error.configRecovery')
+    persistenceIssue.value = failedWrites.size ? 'error.storageFull' : ''
+}
 
 export function clearPersistenceIssue() {
+  failedWrites.clear()
   persistenceIssue.value = ''
 }
 const recoveryPrefix = 'luck-recovery-'
@@ -49,14 +61,12 @@ export const safeConfigStorage: Storage = {
         persistenceIssue.value = 'error.configRecovery'
       }
       localStorage.setItem(key, value)
-      if (isConfigKey(key)) {
-        if (persistenceIssue.value === 'error.storageFull')
-          persistenceIssue.value = ''
+      recordStorageWrite(key, true)
+      if (isConfigKey(key))
         broadcastStoreChange(key)
-      }
     }
     catch {
-      persistenceIssue.value = 'error.storageFull'
+      recordStorageWrite(key, false)
     }
   },
 }

@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { themeChange } from './index'
-import { persistenceIssue } from './persistence'
+import { clearPersistenceIssue, persistenceIssue } from './persistence'
 
 it('applies the theme even when browser storage writes are unavailable', () => {
   const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
@@ -13,6 +13,6 @@ it('applies the theme even when browser storage writes are unavailable', () => {
   }
   finally {
     spy.mockRestore()
-    persistenceIssue.value = ''
+    clearPersistenceIssue()
   }
 })
