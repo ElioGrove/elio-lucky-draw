@@ -24,6 +24,7 @@ import { publicAssetUrl } from '@/utils/mediaStore'
 import { persistenceIssue } from '@/utils/persistence'
 import { flushPersonWrites } from '@/utils/personStorage'
 import { sampleWithoutReplacement } from '@/utils/random'
+import { hasWebLocks, tryAcquireDrawLock, tryAcquireDrawLockSync } from '@/utils/tabSync'
 import { getDrawCount } from '@/utils/validation'
 import PrizeList from './PrizeList.vue'
 import 'vue-toast-notification/dist/theme-sugar.css'
@@ -89,6 +90,16 @@ const confettiFrameIds = new Set<number>()
 const avatarCache = new Map<string, string>()
 let disposed = false
 let controlsActive = false
+let releaseDrawLock: (() => void) | null = null
+let acquiringDrawLock = false
+
+function releaseActiveDrawLock() {
+  if (releaseDrawLock) {
+    const release = releaseDrawLock
+    releaseDrawLock = null
+    release()
+  }
+}
 // 填充数据，填满七行
 function initTableData() {
   if (allPersonList.value.length <= 0) {
@@ -454,7 +465,7 @@ async function prepareLottery(duration: number) {
   canOperate.value = true
   rollBall(0.1, 2000)
 }
-function beginDraw(count: number) {
+function startDrawWithLock(count: number) {
   const leftover = count
   luckyCount.value = count
   luckyTargets.value = sampleWithoutReplacement(personPool.value, luckyCount.value)
@@ -467,6 +478,42 @@ function beginDraw(count: number) {
   })
   currentStatus.value = 2
   rollBall(10, 3000)
+}
+function notifyDrawLockedByOtherTab() {
+  toast.open({
+    message: escapeHtml(t('error.drawLockedByOtherTab')),
+    type: 'warning',
+    position: 'top-right',
+    duration: 6000,
+  })
+}
+function beginDraw(count: number) {
+  if (acquiringDrawLock)
+    return
+  if (!hasWebLocks()) {
+    const release = tryAcquireDrawLockSync()
+    if (!release) {
+      notifyDrawLockedByOtherTab()
+      return
+    }
+    releaseDrawLock = release
+    startDrawWithLock(count)
+    return
+  }
+  acquiringDrawLock = true
+  void tryAcquireDrawLock().then((release) => {
+    acquiringDrawLock = false
+    if (disposed || currentStatus.value !== 1 || !canOperate.value || storageBlocksDraw()) {
+      release?.()
+      return
+    }
+    if (!release) {
+      notifyDrawLockedByOtherTab()
+      return
+    }
+    releaseDrawLock = release
+    startDrawWithLock(count)
+  })
 }
 function storageBlocksDraw() {
   if (persistenceIssue.value) {
@@ -735,7 +782,11 @@ async function stopLottery() {
   })
   ensureAnimating()
 
-  await Promise.all(revealPromises)
+  await Promise.all([
+    Promise.all(revealPromises),
+    nextTick().then(() => flushPersonWrites()),
+  ])
+  releaseActiveDrawLock()
   if (!disposed) {
     canOperate.value = true
     currentStatus.value = 3
@@ -930,6 +981,7 @@ function handleBeforeUnload(e: BeforeUnloadEvent) {
 
 function cleanup() {
   disposed = true
+  releaseActiveDrawLock()
   stopConfetti()
   // 停止所有Tween动画
   TWEEN.removeAll()
@@ -1001,6 +1053,7 @@ onMounted(() => {
   randomBallData()
   window.addEventListener('keydown', listenKeyboard)
   window.addEventListener('beforeunload', handleBeforeUnload)
+  window.addEventListener('pagehide', releaseActiveDrawLock)
   void loadAvatarCache().then((loaded) => {
     if (disposed || loaded.size === 0)
       return
@@ -1022,6 +1075,7 @@ onUnmounted(() => {
   cleanup()
   window.removeEventListener('keydown', listenKeyboard)
   window.removeEventListener('beforeunload', handleBeforeUnload)
+  window.removeEventListener('pagehide', releaseActiveDrawLock)
 })
 </script>
 

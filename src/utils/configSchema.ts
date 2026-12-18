@@ -9,7 +9,7 @@ const auditWinner = z.object({ uid: z.string(), name: z.string() })
 const auditEntry = z.object({
   id: z.string(),
   time: z.string(),
-  action: z.enum(['void_round', 'void_winner', 'redraw_winner']),
+  action: z.enum(['void_round', 'void_winner', 'redraw_winner', 'revoke_winner', 'revoke_all', 'delete_winner']),
   prizeId: z.string(),
   prizeName: z.string(),
   winners: z.array(auditWinner).max(100),

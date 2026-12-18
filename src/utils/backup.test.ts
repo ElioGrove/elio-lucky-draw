@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import useStore from '@/store'
-import { createBestEffortBackup, restoreBackup, validateBackup } from './backup'
+import { createBackupWithFallback, createBestEffortBackup, restoreBackup, validateBackup } from './backup'
 import { getRecoveryData, safeConfigStorage } from './persistence'
 
 const db = vi.hoisted(() => new Map<string, Map<string, unknown>>())
@@ -72,6 +72,7 @@ describe('backup restoration and damaged storage', () => {
     expect(JSON.parse(localStorage.getItem('prizeConfig')!)).toEqual(backup.prizes)
     expect(db.get('personStore')!.get('personConfig')).toEqual({ personConfig: { allPersonList: backup.people.personConfig.allPersonList } })
     expect(localStorage.getItem('personConfig')).toBeNull()
+    expect(localStorage.getItem('luck-sync-reload')).toBeTruthy()
   })
   it('rolls back old media and configuration when a write fails', async () => {
     const backup = fixture()
@@ -91,6 +92,17 @@ describe('backup restoration and damaged storage', () => {
     expect(getRecoveryData().personConfig).toBe('{broken')
     expect(safeConfigStorage.getItem('personConfig')).not.toBeNull()
   })
+  it('reports full vs fallback status when creating a pre-action backup', async () => {
+    const valid = fixture()
+    const fullResult = await createBackupWithFallback(valid.global, valid.people, valid.prizes)
+    expect(fullResult.isFullBackup).toBe(true)
+
+    const damaged = fixture()
+    damaged.global.globalConfig.imageList.push({ id: 'missing', name: 'missing', url: 'Storage' })
+    const fallbackResult = await createBackupWithFallback(damaged.global, damaged.people, damaged.prizes)
+    expect(fallbackResult.isFullBackup).toBe(false)
+  })
+
   it('falls back to a raw snapshot when current media is missing so restore is never deadlocked', async () => {
     const backup = fixture()
     backup.global.globalConfig.imageList.push({ id: 'missing', name: 'missing', url: 'Storage' })

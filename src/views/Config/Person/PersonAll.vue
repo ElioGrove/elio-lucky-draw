@@ -195,22 +195,35 @@ async function handleAvatarUpload(e: Event) {
     let matched = 0
     let unmatched = 0
     let skipped = 0
+    const pendingAvatarUpdates: Array<{ person: IPersonConfig, avatarRef: string }> = []
 
-    for (const file of files) {
-      if (!file.type.startsWith('image/') || file.size > MAX_AVATAR_FILE_BYTES) {
-        skipped++
-        continue
+    try {
+      for (const file of files) {
+        if (!file.type.startsWith('image/') || file.size > MAX_AVATAR_FILE_BYTES) {
+          skipped++
+          continue
+        }
+        const stem = stripFileExtension(file.name).toLowerCase()
+        const person = byUid.get(stem) ?? byName.get(stem) ?? null
+        if (!person) {
+          unmatched++
+          continue
+        }
+        const dataUrl = await compressAvatarFile(file)
+        await avatarDbStore.setItem(person.uid, dataUrl)
+        pendingAvatarUpdates.push({ person, avatarRef: makeStoredAvatarRef(person.uid) })
+        matched++
       }
-      const stem = stripFileExtension(file.name).toLowerCase()
-      const person = byUid.get(stem) ?? byName.get(stem) ?? null
-      if (!person) {
-        unmatched++
-        continue
+    }
+    finally {
+      // Batch store mutations into one reactive patch so Pinia writes IndexedDB once.
+      if (pendingAvatarUpdates.length > 0) {
+        personConfig.$patch(() => {
+          for (const { person, avatarRef } of pendingAvatarUpdates) {
+            person.avatar = avatarRef
+          }
+        })
       }
-      const dataUrl = await compressAvatarFile(file)
-      await avatarDbStore.setItem(person.uid, dataUrl)
-      person.avatar = makeStoredAvatarRef(person.uid)
-      matched++
     }
 
     avatarNotice.value = t('admin.avatarUploadResult', { matched, unmatched, skipped })

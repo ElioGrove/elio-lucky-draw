@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ConfirmDialog from '@/components/ConfirmDialog/index.vue'
 import useStore from '@/store'
-import { createBackup, createBestEffortBackup, downloadBlob, maxBackupSize, restoreBackup, validateBackup } from '@/utils/backup'
+import { createBackup, createBackupWithFallback, downloadBlob, maxBackupSize, restoreBackup, validateBackup } from '@/utils/backup'
 import { getRecoveryData, persistenceIssue } from '@/utils/persistence'
 
 const { t } = useI18n()
@@ -37,11 +37,32 @@ async function importBackup(event: Event) {
     confirmDialog.value?.open(
       t('dialog.restoreBackup', { count: backup.people.personConfig.allPersonList.length, prizes: backup.prizes.prizeConfig.prizeList.length }),
       async () => {
+        const executeRestore = async () => {
+          busy.value = true
+          try {
+            await restoreBackup(backup)
+            window.location.reload()
+          }
+          finally { busy.value = false }
+        }
         busy.value = true
         try {
-          // Download a snapshot of the current event before replacing it, even if current storage is damaged.
-          const previous = await createBestEffortBackup({ globalConfig: stores.globalConfig.globalConfig }, { personConfig: stores.personConfig.personConfig }, { prizeConfig: stores.prizeConfig.prizeConfig })
-          downloadBlob(previous, `luck-before-restore-${Date.now()}.json`)
+          // Download a full backup before replacing the current event; if full backup fails, require explicit confirmation.
+          const { blob, isFullBackup } = await createBackupWithFallback(
+            { globalConfig: stores.globalConfig.globalConfig },
+            { personConfig: stores.personConfig.personConfig },
+            { prizeConfig: stores.prizeConfig.prizeConfig },
+          )
+          if (!isFullBackup) {
+            downloadBlob(blob, `luck-recovery-snapshot-before-restore-${Date.now()}.json`)
+            confirmDialog.value?.open(
+              t('dialog.backupFailedForceRestore'),
+              executeRestore,
+              { title: t('dialog.backupFailedTitle'), confirmText: t('button.forceRestore'), variant: 'error' },
+            )
+            return
+          }
+          downloadBlob(blob, `luck-before-restore-${Date.now()}.json`)
           await restoreBackup(backup)
           window.location.reload()
         }

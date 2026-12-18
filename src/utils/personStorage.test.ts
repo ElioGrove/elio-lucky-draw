@@ -93,4 +93,39 @@ describe('personStorage (IndexedDB migration & large roster)', () => {
     expect(loaded?.allPersonList).toHaveLength(20000)
     expect(loaded?.allPersonList[19999].uid).toBe('E019999')
   })
+
+  it('coalesces burst roster writes while an IndexedDB write is in flight', async () => {
+    let releaseFirstWrite: (() => void) | undefined
+    let callCount = 0
+    const writeSpy = vi.spyOn(personDbStore, 'setItem').mockImplementation(async (key, value) => {
+      callCount++
+      if (callCount === 1) {
+        await new Promise<void>((resolve) => {
+          releaseFirstWrite = resolve
+        })
+      }
+      idb.set(key, value)
+    })
+
+    try {
+      const first = savePersonConfig([makePerson(0)])
+      // Queue 5 rapid mutations while the first write is still in flight.
+      savePersonConfig([makePerson(1)])
+      savePersonConfig([makePerson(2)])
+      savePersonConfig([makePerson(3)])
+      savePersonConfig([makePerson(4)])
+      const last = savePersonConfig([makePerson(5)])
+
+      releaseFirstWrite!()
+      await Promise.all([first, last, flushPersonWrites()])
+
+      // Only the initial in-flight write and one coalesced final write should run.
+      expect(writeSpy).toHaveBeenCalledTimes(2)
+      const loaded = await loadPersonConfig()
+      expect(loaded?.allPersonList.map(p => p.id)).toEqual([5])
+    }
+    finally {
+      writeSpy.mockRestore()
+    }
+  })
 })

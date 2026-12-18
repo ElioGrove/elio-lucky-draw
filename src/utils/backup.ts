@@ -3,6 +3,7 @@ import { getStoredAvatarKey } from './avatar'
 import { configSchemas, hasUnsafeKeys, parseConfig } from './configSchema'
 import { audioDbStore, avatarDbStore, imageDbStore, personDbStore } from './mediaStore'
 import { PERSON_STORAGE_KEY } from './personStorage'
+import { broadcastReload } from './tabSync'
 
 export const maxBackupSize = 200 * 1024 * 1024
 const imageStore = imageDbStore
@@ -71,9 +72,17 @@ export async function createBackup(global: unknown, people: unknown, prizes: unk
   return blob
 }
 
-export async function createBestEffortBackup(global: unknown, people: unknown, prizes: unknown): Promise<Blob> {
+export interface BestEffortBackupResult {
+  blob: Blob
+  isFullBackup: boolean
+}
+
+export async function createBackupWithFallback(global: unknown, people: unknown, prizes: unknown): Promise<BestEffortBackupResult> {
   try {
-    return await createBackup(global, people, prizes)
+    return {
+      blob: await createBackup(global, people, prizes),
+      isFullBackup: true,
+    }
   }
   catch {
     const raw = {
@@ -83,8 +92,16 @@ export async function createBestEffortBackup(global: unknown, people: unknown, p
       people,
       prizes,
     }
-    return new Blob([JSON.stringify(raw)], { type: 'application/json' })
+    return {
+      blob: new Blob([JSON.stringify(raw)], { type: 'application/json' }),
+      isFullBackup: false,
+    }
   }
+}
+
+export async function createBestEffortBackup(global: unknown, people: unknown, prizes: unknown): Promise<Blob> {
+  const { blob } = await createBackupWithFallback(global, people, prizes)
+  return blob
 }
 
 export function downloadBlob(blob: Blob, filename: string) {
@@ -158,6 +175,7 @@ export async function restoreBackup(backup: Backup) {
       removedLegacyPerson = true
     }
     for (const [key, value] of configs) localStorage.setItem(key, JSON.stringify(value))
+    broadcastReload()
   }
   catch (error) {
     const rollback = await Promise.allSettled([

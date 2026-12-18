@@ -31,17 +31,22 @@ function open(text: string, callback: () => void | Promise<void>, options?: Conf
   variant.value = options?.variant ?? 'primary'
   action = callback
   error.value = ''
-  dialog.value?.showModal()
+  if (!dialog.value?.open) {
+    dialog.value?.showModal()
+  }
 }
 
 async function confirm() {
   if (busy.value || !action)
     return
+  const currentAction = action
   busy.value = true
   try {
-    await action()
-    dialog.value?.close()
-    action = undefined
+    await currentAction()
+    if (action === currentAction) {
+      dialog.value?.close()
+      action = undefined
+    }
   }
   catch (failure) {
     error.value = t(failure instanceof Error && failure.message === 'rollbackFailed' ? 'error.restoreRollback' : 'error.storageFailed')

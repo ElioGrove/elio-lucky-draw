@@ -8,7 +8,13 @@ import { broadcastStoreChange, isApplyingRemoteSync } from './tabSync'
 export const PERSON_STORAGE_KEY = 'personConfig'
 const RECOVERY_KEY = 'luck-recovery-personConfig'
 
-let writeQueue: Promise<void> = Promise.resolve()
+let activeWrite: Promise<void> | null = null
+let pendingSource: readonly IPersonConfig[] | null = null
+let localWriteEpoch = 0
+
+export function getPersonWriteEpoch(): number {
+  return localWriteEpoch
+}
 
 export function clonePlainPersonList(list: readonly IPersonConfig[]): IPersonConfig[] {
   return list.map((item) => {
@@ -83,30 +89,47 @@ export async function loadPersonConfig(): Promise<{ allPersonList: IPersonConfig
   }
 }
 
+async function drainWriteQueue(): Promise<void> {
+  try {
+    while (pendingSource !== null) {
+      const source = pendingSource
+      pendingSource = null
+      const payload = {
+        personConfig: {
+          allPersonList: clonePlainPersonList(source),
+        },
+      }
+      try {
+        await personDbStore.setItem(PERSON_STORAGE_KEY, payload)
+        recordStorageWrite(PERSON_STORAGE_KEY, true)
+        broadcastStoreChange('personConfig')
+      }
+      catch {
+        recordStorageWrite(PERSON_STORAGE_KEY, false)
+      }
+    }
+  }
+  finally {
+    activeWrite = null
+    if (pendingSource !== null) {
+      activeWrite = drainWriteQueue()
+    }
+  }
+}
+
 export function savePersonConfig(allPersonList: readonly IPersonConfig[]): Promise<void> {
-  if (isApplyingRemoteSync())
+  if (isApplyingRemoteSync('personConfig'))
     return Promise.resolve()
 
-  const payload = {
-    personConfig: {
-      allPersonList: clonePlainPersonList(allPersonList),
-    },
+  localWriteEpoch++
+  pendingSource = allPersonList
+  if (!activeWrite) {
+    activeWrite = drainWriteQueue()
   }
 
-  writeQueue = writeQueue.then(async () => {
-    try {
-      await personDbStore.setItem(PERSON_STORAGE_KEY, payload)
-      recordStorageWrite(PERSON_STORAGE_KEY, true)
-      broadcastStoreChange('personConfig')
-    }
-    catch {
-      recordStorageWrite(PERSON_STORAGE_KEY, false)
-    }
-  })
-
-  return writeQueue
+  return activeWrite
 }
 
 export function flushPersonWrites(): Promise<void> {
-  return writeQueue
+  return activeWrite ?? Promise.resolve()
 }

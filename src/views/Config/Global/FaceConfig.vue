@@ -12,7 +12,7 @@ import useStore from '@/store'
 import { createDefaultGlobalConfig } from '@/store/globalConfig'
 import { createDefaultPrizeConfig } from '@/store/prizeConfig'
 import { themeChange } from '@/utils'
-import { createBestEffortBackup, downloadBlob, restoreBackup, validateBackup } from '@/utils/backup'
+import { createBackupWithFallback, downloadBlob, restoreBackup, validateBackup } from '@/utils/backup'
 import { isHex, isRgbOrRgba, rgba } from '@/utils/color'
 import { formatMediaName } from '@/utils/mediaStore'
 import { isIntegerInRange, numericLimits } from '@/utils/validation'
@@ -106,11 +106,28 @@ function resetPattern() {
   globalConfig.resetPatternList()
 }
 
-async function resetData() {
-  const previous = await createBestEffortBackup({ globalConfig: globalConfig.globalConfig }, { personConfig: personConfig.personConfig }, { prizeConfig: prizeConfig.prizeConfig })
-  downloadBlob(previous, `luck-before-reset-${Date.now()}.json`)
+async function executeResetAll() {
   await restoreBackup(validateBackup({ format: 'luck-backup', version: 1, createdAt: new Date().toISOString(), global: createDefaultGlobalConfig(), people: { personConfig: { allPersonList: [] } }, prizes: { prizeConfig: createDefaultPrizeConfig() }, images: [], audio: [] }))
   window.location.reload()
+}
+
+async function resetData() {
+  const { blob, isFullBackup } = await createBackupWithFallback(
+    { globalConfig: globalConfig.globalConfig },
+    { personConfig: personConfig.personConfig },
+    { prizeConfig: prizeConfig.prizeConfig },
+  )
+  if (!isFullBackup) {
+    downloadBlob(blob, `luck-recovery-snapshot-before-reset-${Date.now()}.json`)
+    resetDataDialogRef.value?.open(
+      t('dialog.backupFailedForceReset'),
+      executeResetAll,
+      { title: t('dialog.backupFailedTitle'), confirmText: t('button.forceReset'), variant: 'error' },
+    )
+    return
+  }
+  downloadBlob(blob, `luck-before-reset-${Date.now()}.json`)
+  await executeResetAll()
 }
 
 function confirmResetAll() {

@@ -49,7 +49,7 @@ export const safeConfigStorage: Storage = {
     }
   },
   setItem(key, value) {
-    if (isConfigKey(key) && isApplyingRemoteSync()) {
+    if (isConfigKey(key) && isApplyingRemoteSync(key)) {
       return
     }
     try {

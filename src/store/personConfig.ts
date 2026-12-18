@@ -2,7 +2,7 @@ import type { IPersonConfig, IPrizeConfig } from '@/types/storeType'
 
 import dayjs from 'dayjs'
 import { defineStore } from 'pinia'
-import { loadPersonConfig } from '@/utils/personStorage'
+import { getPersonWriteEpoch, loadPersonConfig } from '@/utils/personStorage'
 import { runAsRemoteSync } from '@/utils/tabSync'
 import { getDefaultPersonList } from './data'
 import { usePrizeConfig } from './prizeConfig'
@@ -47,15 +47,19 @@ export const usePersonConfig = defineStore('person', {
     },
   },
   actions: {
-    async hydrateFromStorage() {
+    async hydrateFromStorage(shouldDefer?: () => boolean): Promise<boolean> {
+      const epoch = getPersonWriteEpoch()
       const loaded = await loadPersonConfig()
       if (!loaded)
-        return
-      await runAsRemoteSync(() => {
+        return false
+      if (getPersonWriteEpoch() !== epoch || shouldDefer?.())
+        return false
+      await runAsRemoteSync('personConfig', () => {
         this.personConfig = {
           allPersonList: loaded.allPersonList,
         }
       })
+      return true
     },
     updatePersonLayout(rowCount: number) {
       this.personConfig.allPersonList.forEach((person, index) => {
@@ -98,20 +102,45 @@ export const usePersonConfig = defineStore('person', {
       if (!stored)
         return
       const prizeIds = [...stored.prizeId]
+      const prizeNames = [...stored.prizeName]
       stored.isWin = false
       stored.prizeName = []
       stored.prizeTime = []
       stored.prizeId = []
-      usePrizeConfig().rollbackPrizeWins(prizeIds)
+      const prizeStore = usePrizeConfig()
+      prizeStore.rollbackPrizeWins(prizeIds)
+      if (prizeIds.length > 0) {
+        prizeStore.addAuditLog({
+          action: prizeIds.length === 1 ? 'revoke_winner' : 'revoke_all',
+          prizeId: prizeIds.join(','),
+          prizeName: prizeNames.filter(Boolean).join('、') || prizeIds.join(','),
+          winners: [{ uid: stored.uid, name: stored.name }],
+        })
+      }
     },
     // 仅撤回某位中奖人在单个奖项上的记录并回滚对应奖项进度
     moveSinglePrizeToNot(person: IPersonConfig, prizeId: number | string) {
       if (person.id === undefined || person.id == null) {
         return
       }
+      const stored = this.personConfig.allPersonList.find(item => item.id === person.id)
+      if (!stored)
+        return
+      const targetPrizeId = String(prizeId)
+      const idx = stored.prizeId.lastIndexOf(targetPrizeId)
+      const prizeStore = usePrizeConfig()
+      const prizeName = (idx !== -1 ? stored.prizeName[idx] : undefined)
+        || prizeStore.findPrizeById(prizeId)?.name
+        || targetPrizeId
       const removed = this.revokePrizeWin([person.id], prizeId)
       if (removed > 0) {
-        usePrizeConfig().rollbackPrizeWins([prizeId])
+        prizeStore.rollbackPrizeWins([prizeId])
+        prizeStore.addAuditLog({
+          action: 'revoke_winner',
+          prizeId: targetPrizeId,
+          prizeName,
+          winners: [{ uid: stored.uid, name: stored.name }],
+        })
       }
     },
     // 仅撤销指定人员在指定奖项上的最近一次中奖记录（保留该人员在其他奖项上的记录）
@@ -179,8 +208,19 @@ export const usePersonConfig = defineStore('person', {
         if (!stored)
           return
         const prizeIds = [...stored.prizeId]
+        const prizeNames = [...stored.prizeName]
+        const wasWinner = stored.isWin && prizeIds.length > 0
         this.personConfig.allPersonList = this.personConfig.allPersonList.filter((item: IPersonConfig) => item.id !== person.id)
-        usePrizeConfig().rollbackPrizeWins(prizeIds)
+        const prizeStore = usePrizeConfig()
+        prizeStore.rollbackPrizeWins(prizeIds)
+        if (wasWinner) {
+          prizeStore.addAuditLog({
+            action: 'delete_winner',
+            prizeId: prizeIds.join(','),
+            prizeName: prizeNames.filter(Boolean).join('、') || prizeIds.join(','),
+            winners: [{ uid: stored.uid, name: stored.name }],
+          })
+        }
       }
     },
     // 删除所有人员

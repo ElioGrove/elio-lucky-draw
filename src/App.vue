@@ -9,7 +9,7 @@ import { themeChange } from '@/utils'
 import { createBestEffortBackup, downloadBlob } from '@/utils/backup'
 import { parseConfig } from '@/utils/configSchema'
 import { persistenceIssue } from '@/utils/persistence'
-import { startTabSync } from '@/utils/tabSync'
+import { remoteDrawActive, runAsRemoteSync, startTabSync } from '@/utils/tabSync'
 
 const BROWSER_TIP_STORAGE_KEY = 'luck-browser-tip-dismissed'
 
@@ -67,7 +67,10 @@ async function applyRemoteStore(key: ConfigKey) {
     return
   }
   if (key === 'personConfig') {
-    await personConfig.hydrateFromStorage()
+    const applied = await personConfig.hydrateFromStorage(() => drawStatus.value === 2)
+    if (!applied && drawStatus.value === 2) {
+      pendingSyncKeys.add(key)
+    }
     return
   }
   try {
@@ -76,11 +79,19 @@ async function applyRemoteStore(key: ConfigKey) {
       return
     const parsed = parseConfig(key, JSON.parse(raw))
     if (key === 'globalConfig' && 'globalConfig' in parsed) {
-      globalConfig.applyRemoteState(parsed.globalConfig as Parameters<typeof globalConfig.applyRemoteState>[0])
+      await runAsRemoteSync('globalConfig', () => {
+        globalConfig.applyRemoteState(parsed.globalConfig as Parameters<typeof globalConfig.applyRemoteState>[0])
+      })
       themeChange(parsed.globalConfig.theme.name)
     }
     else if (key === 'prizeConfig' && 'prizeConfig' in parsed) {
-      prizeConfig.applyRemoteState(parsed.prizeConfig)
+      if (drawStatus.value === 2) {
+        pendingSyncKeys.add(key)
+        return
+      }
+      await runAsRemoteSync('prizeConfig', () => {
+        prizeConfig.applyRemoteState(parsed.prizeConfig)
+      })
     }
   }
   catch {
@@ -118,7 +129,10 @@ async function exportEmergencyBackup() {
 onMounted(() => {
   themeChange(localTheme.value.name)
   setCurrentPrize()
-  stopTabSync = startTabSync(applyRemoteStore)
+  stopTabSync = startTabSync({
+    onRemoteChange: applyRemoteStore,
+    onReload: () => window.location.reload(),
+  })
   isMobileDevice.value = detectMobile()
   isSupportedBrowser.value = detectChromeOrEdge()
   system.setIsMobile(isMobileDevice.value)
@@ -148,6 +162,14 @@ onBeforeUnmount(() => {
     >
       {{ t('button.exportBackupNow') }}
     </button>
+  </div>
+  <div
+    v-else-if="remoteDrawActive"
+    role="status"
+    data-theme="light"
+    class="fixed inset-x-0 top-0 z-50 flex flex-wrap items-center justify-center gap-3 border-b border-sky-300 bg-sky-50 px-4 py-2 text-sm text-sky-950 shadow-sm"
+  >
+    <span class="font-medium">{{ t('error.remoteDrawInProgress') }}</span>
   </div>
   <dialog ref="tipDialog" class="border-none modal" @close="dismissTip">
     <div class="modal-box">

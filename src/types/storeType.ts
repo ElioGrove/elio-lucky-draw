@@ -52,7 +52,13 @@ export interface IImage {
   url: string
 }
 
-export type DrawAuditAction = 'void_round' | 'void_winner' | 'redraw_winner'
+export type DrawAuditAction
+  = | 'void_round'
+    | 'void_winner'
+    | 'redraw_winner'
+    | 'revoke_winner'
+    | 'revoke_all'
+    | 'delete_winner'
 
 export interface IDrawAuditEntry {
   id: string

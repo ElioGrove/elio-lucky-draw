@@ -17,11 +17,20 @@ const { getAlreadyPersonList: alreadyPersonList } = storeToRefs(personConfig)
 const { getAuditLog: auditLog } = storeToRefs(prizeConfig)
 
 function formatAuditAction(action: DrawAuditAction): string {
-  if (action === 'void_round')
-    return t('admin.audit.actionVoidRound')
-  if (action === 'void_winner')
-    return t('admin.audit.actionVoidWinner')
-  return t('admin.audit.actionRedrawWinner')
+  switch (action) {
+    case 'void_round':
+      return t('admin.audit.actionVoidRound')
+    case 'void_winner':
+      return t('admin.audit.actionVoidWinner')
+    case 'redraw_winner':
+      return t('admin.audit.actionRedrawWinner')
+    case 'revoke_winner':
+      return t('admin.audit.actionRevokeWinner')
+    case 'revoke_all':
+      return t('admin.audit.actionRevokeAll')
+    case 'delete_winner':
+      return t('admin.audit.actionDeleteWinner')
+  }
 }
 
 const confirmDialog = ref<InstanceType<typeof ConfirmDialog>>()

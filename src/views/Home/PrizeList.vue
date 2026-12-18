@@ -4,6 +4,7 @@ import { onMounted, ref } from 'vue'
 
 import { useI18n } from 'vue-i18n'
 import defaultPrizeImage from '@/assets/images/龙.png'
+import ConfirmDialog from '@/components/ConfirmDialog/index.vue'
 import ImageSync from '@/components/ImageSync/index.vue'
 
 import EditSeparateDialog from '@/components/NumberSeparate/EditSeparateDialog.vue'
@@ -23,6 +24,7 @@ const prizeListRef = ref()
 const prizeListContainerRef = ref()
 
 const temporaryPrizeRef = ref()
+const confirmDialog = ref<InstanceType<typeof ConfirmDialog>>()
 const temporaryDraft = ref(JSON.parse(JSON.stringify(temporaryPrize.value)))
 const temporaryError = ref('')
 const { selectedPrize, selectPrize, submitData, cancelEdit } = usePrizeBatchEditor()
@@ -44,8 +46,22 @@ function addTemporaryPrize() {
 }
 
 function deleteTemporaryPrize() {
-  temporaryPrize.value.isShow = false
-  prizeConfig.setTemporaryPrize(temporaryPrize.value)
+  const apply = () => {
+    temporaryPrize.value.isShow = false
+    prizeConfig.setTemporaryPrize(temporaryPrize.value)
+  }
+  if (temporaryPrize.value.isUsedCount > 0) {
+    confirmDialog.value?.open(
+      t('dialog.deleteTemporaryPrizeWithWinners', {
+        name: temporaryPrize.value.name,
+        count: temporaryPrize.value.isUsedCount,
+      }),
+      apply,
+      { title: t('dialog.deleteTemporaryPrizeTitle'), confirmText: t('button.delete'), variant: 'warning' },
+    )
+    return
+  }
+  apply()
 }
 function submitTemporaryPrize() {
   if (!temporaryDraft.value.name.trim()) {
@@ -183,6 +199,7 @@ onMounted(() => {
       @submit-data="submitData"
       @cancel="cancelEdit"
     />
+    <ConfirmDialog ref="confirmDialog" />
     <div ref="prizeListContainerRef">
       <div v-if="temporaryPrize.isShow" class="h-20 w-72" :class="temporaryPrize.isShow ? 'current-prize' : ''">
         <div class="relative flex flex-row items-center justify-between w-full h-full shadow-xl card bg-base-100">

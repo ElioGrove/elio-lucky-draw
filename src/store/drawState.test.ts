@@ -190,4 +190,48 @@ describe('draw state consistency', () => {
     expect(person2.isWin).toBe(false)
     expect(personStore.getAlreadyPersonList).toHaveLength(0)
   })
+
+  it('records audit log entries when admins revoke or delete winners', () => {
+    const personStore = usePersonConfig()
+    const prizeStore = usePrizeConfig()
+    const prizeA = prizeStore.prizeConfig.prizeList[0]
+    const prizeB = prizeStore.prizeConfig.prizeList[1]
+    const multiWinner = createPerson()
+    const singleWinner = { ...createPerson(), id: 2, uid: 'P002', name: 'Single Winner' }
+    const deletedWinner = { ...createPerson(), id: 3, uid: 'P003', name: 'Deleted Winner' }
+    const nonWinner = { ...createPerson(), id: 4, uid: 'P004', name: 'Non Winner' }
+    personStore.addNotPersonList([multiWinner, singleWinner, deletedWinner, nonWinner])
+
+    prizeStore.commitRoundWin(prizeA.id, 3)
+    personStore.addAlreadyPersonList([multiWinner, singleWinner, deletedWinner], prizeA)
+    prizeStore.commitRoundWin(prizeB.id, 1)
+    personStore.addAlreadyPersonList([multiWinner], prizeB)
+
+    // Revoke single prize from multi-winner -> revoke_winner
+    personStore.moveSinglePrizeToNot(multiWinner, prizeB.id)
+    expect(prizeStore.getAuditLog[0].action).toBe('revoke_winner')
+    expect(prizeStore.getAuditLog[0].prizeId).toBe(String(prizeB.id))
+
+    // Give prizeB back, then revoke all -> revoke_all
+    prizeStore.commitRoundWin(prizeB.id, 1)
+    personStore.addAlreadyPersonList([multiWinner], prizeB)
+    personStore.moveAlreadyToNot(multiWinner)
+    expect(prizeStore.getAuditLog[0].action).toBe('revoke_all')
+    expect(prizeStore.getAuditLog[0].winners).toEqual([{ uid: 'P001', name: 'Test Person' }])
+
+    // Revoke single-prize winner via moveAlreadyToNot -> revoke_winner
+    personStore.moveAlreadyToNot(singleWinner)
+    expect(prizeStore.getAuditLog[0].action).toBe('revoke_winner')
+    expect(prizeStore.getAuditLog[0].winners).toEqual([{ uid: 'P002', name: 'Single Winner' }])
+
+    // Delete winner -> delete_winner; delete non-winner -> no audit log
+    const countBeforeDelete = prizeStore.getAuditLog.length
+    personStore.deletePerson(nonWinner)
+    expect(prizeStore.getAuditLog).toHaveLength(countBeforeDelete)
+
+    personStore.deletePerson(deletedWinner)
+    expect(prizeStore.getAuditLog).toHaveLength(countBeforeDelete + 1)
+    expect(prizeStore.getAuditLog[0].action).toBe('delete_winner')
+    expect(prizeStore.getAuditLog[0].winners).toEqual([{ uid: 'P003', name: 'Deleted Winner' }])
+  })
 })
