@@ -27,7 +27,7 @@
 
 ### 环境要求
 
-- **Node.js**：`22.23.4`（与 `.node-version` 一致），或满足 `package.json` `engines` 要求的 `24.22.1+` / `26.12.1+`
+- **Node.js**：`22.24.0`（与 `.node-version` 一致），或满足 `package.json` `engines` 要求的 `24.24.0+` / `26.15.1+`
 - **pnpm**：`11.8.0`（与 `package.json` 的 `packageManager` 一致）
 
 ### 安装依赖

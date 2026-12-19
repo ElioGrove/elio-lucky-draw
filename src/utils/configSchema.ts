@@ -57,7 +57,7 @@ export const configSchemas = {
     language: z.enum(['en', 'zhCn']),
     theme: z.object({
       name: z.string(),
-      detail: z.record(z.unknown()),
+      detail: z.record(z.string(), z.unknown()),
       cardColor: z.string(),
       cardWidth: integer(...numericLimits.cardWidth),
       cardHeight: integer(...numericLimits.cardHeight),
