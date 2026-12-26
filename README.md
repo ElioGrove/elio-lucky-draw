@@ -69,6 +69,8 @@ pnpm test:e2e
 
 已安装 Chrome 的 macOS 或 Linux 环境也可以跳过 Chromium 安装，使用 `PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e`。
 
+使用 `PLAYWRIGHT_PRODUCTION=1 pnpm test:e2e --grep-invert "offline file"` 可复验正式站点 `https://luck.thus.chat`。每项测试都使用独立的临时浏览器上下文和模拟名单。出现跨域请求、上报请求、HTTP 错误或页面异常时，测试会失败。
+
 ## 构建与部署
 
 ### 标准 Web 构建

@@ -55,7 +55,7 @@ Luck is built with Vue 3, TypeScript and Vite, styled with Tailwind CSS and Dais
 
 ## Privacy
 
-Luck does not require an account and does not send participant or prize data to any server. All such data is stored locally in the visitor's browser and can be cleared at any time. Anonymous, privacy-friendly usage analytics may be collected to understand aggregate traffic.
+Luck does not require an account and does not send participant or prize data to any server. All such data is stored locally in the visitor's browser and can be cleared at any time. The application does not track page views or send usage events.
 
 ## Getting started
 

@@ -51,6 +51,6 @@
 ## 隐私与数据说明
 
 - 人员名单、中奖记录、奖项配置以及上传的头像、图片和音乐全部仅保存在你本机浏览器的 `IndexedDB` 与 `localStorage` 中，不会上传至任何服务器。
-- 在线 Web 版本加载了轻量的匿名访问统计（Umami，仅统计页面访问量，不采集名单、中奖结果或任何业务数据）；如需完全离线零外部请求，可使用离线构建包（`dist-file`）。
+- 网页版和离线版均不加载访问统计脚本。使用网页版时，浏览器会向本站请求页面和资源。需要断网使用时，请打开离线包（`dist-file`）。
 
 代码开源地址：[https://github.com/ElioGrove/elio-lucky-draw](https://github.com/ElioGrove/elio-lucky-draw)

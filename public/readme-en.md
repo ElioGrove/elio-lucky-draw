@@ -51,6 +51,6 @@ This project uses cryptographically secure random sampling to ensure fairness:
 ## Privacy & Data Notice
 
 - All participant rosters, winner histories, prize configurations, and uploaded avatars/images/audio stay 100% in your local browser (`IndexedDB` and `localStorage`) and are never uploaded to any server.
-- The hosted web build includes lightweight anonymous page-view analytics (Umami — page views only; no participant or draw data is ever collected). For a strictly offline build with zero remote requests, use the offline bundle (`dist-file`).
+- Neither build loads visitor analytics scripts. The hosted version requests pages and assets from this site. To work without a network connection, use the offline bundle (`dist-file`).
 
 Open Source Code: [https://github.com/ElioGrove/elio-lucky-draw](https://github.com/ElioGrove/elio-lucky-draw)

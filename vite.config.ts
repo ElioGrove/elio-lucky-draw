@@ -30,15 +30,14 @@ export default defineConfig(({ mode }) => {
                     brotliSize: true, // 从源代码中收集 brotli 大小并将其显示在图表中
                 })
             ] : []),
-            // Offline file:// builds should not request remote analytics scripts.
+            // Allow the offline entry to load from a local file.
             ...(mode === 'file' ? [{
                 name: 'offline-html',
                 transformIndexHtml: {
                     order: 'post' as const,
                     handler(html: string) {
                         // The generated SystemJS entry and stylesheet are local files.
-                        return html.replace(/\s*<script[^>]*umami\.thus\.chat[^>]*><\/script>/g, '')
-                            .replace(/(<(?:script|link)\b[^>]*?)\s+crossorigin\b/g, '$1')
+                        return html.replace(/(<(?:script|link)\b[^>]*?)\s+crossorigin\b/g, '$1')
                     },
                 },
             }] : []),

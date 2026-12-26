@@ -7,8 +7,8 @@ Project-specific guidance for coding agents working in `elio-lucky-draw` (Luck).
 - Pure front-end Vue 3 + TypeScript + Vite SPA (no backend). Global and prize settings persist via `src/store/eventSettings.ts` and `safeConfigStorage`. The roster and uploaded media persist in IndexedDB via localforage. Local roster actions advance `rosterRevision` to schedule a save.
 - 3D card wall and sphere animations run on Three.js (`three-css3d`) + `@tweenjs/tween.js` inside `src/views/Home/useCardWall.ts`. Draw logic lives in `src/views/Home/useDrawSession.ts`.
 - Two build targets:
-  - Standard web (`pnpm build` -> `dist/`): History router, `base: '/'`, includes Umami analytics from `index.html`.
-  - Offline bundle (`pnpm build:file` -> `dist-file/`): Hash router, `base: './'`, `@vitejs/plugin-legacy`, strips the remote Umami script.
+  - Standard web (`pnpm build` -> `dist/`): History router, `base: '/'`.
+  - Offline bundle (`pnpm build:file` -> `dist-file/`): Hash router, `base: './'`, `@vitejs/plugin-legacy`, SystemJS only.
 - SVG icons in `src/icons/*.svg` are inlined into a `<svg>` sprite at build time by a custom plugin in `vite.config.ts`.
 
 ## Commands

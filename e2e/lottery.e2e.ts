@@ -3,14 +3,48 @@ import { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { expect, test } from '@playwright/test'
+import { test as base, expect } from '@playwright/test'
 import * as XLSX from 'xlsx'
 
 const offlineUrl = pathToFileURL(resolve('dist-file/index.html')).href
 const roster = Array.from({ length: 8 }, (_, index) => ({ 编号: `QA${index + 1}`, 姓名: `测试人员${index + 1}` }))
 
-test.beforeEach(async ({ context }) => {
-  await context.route('https://umami.thus.chat/**', route => route.abort())
+// Record and fail unexpected requests instead of silently masking tracking scripts.
+// Each test uses a fresh browser context, including the opt-in production check.
+const test = base.extend({
+  context: async ({ context, baseURL }, use) => {
+    const origin = new URL(baseURL!).origin
+    const unexpected: string[] = []
+    context.on('weberror', error => unexpected.push(error.error().message))
+    context.on('response', (response) => {
+      if (response.status() >= 400)
+        unexpected.push(`${response.status()} ${new URL(response.url()).pathname}`)
+    })
+    await context.route('**/*', async (route) => {
+      const request = route.request()
+      const url = new URL(request.url())
+      if (url.protocol === 'file:' || url.protocol === 'data:' || url.protocol === 'blob:')
+        return route.continue()
+      if (url.origin !== origin || !['GET', 'HEAD'].includes(request.method()) || request.resourceType() === 'ping') {
+        unexpected.push([request.method(), url.origin, url.pathname].join(' '))
+        return route.abort()
+      }
+      return route.continue()
+    })
+    await use(context)
+    expect(unexpected, 'Expected successful same-origin reads and no page errors').toEqual([])
+  },
+})
+
+test('loads the home page and admin screens without external scripts or usage events', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.header-title')).toBeVisible()
+  await expect(page.locator('script[data-website-id], script[data-cf-beacon]')).toHaveCount(0)
+  for (const path of ['prize', 'global/image', 'global/music', 'support', 'readme']) {
+    await page.goto(`/config/${path}`)
+    await expect(page.locator('main .config-page')).toBeVisible()
+  }
+  await expect(page.getByText('网页版和离线版均不加载访问统计脚本', { exact: false })).toBeVisible()
 })
 
 async function importRoster(page: Page, offline = false) {
