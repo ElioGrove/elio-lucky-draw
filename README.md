@@ -56,6 +56,19 @@ pnpm test
 pnpm preview
 ```
 
+### 端到端测试
+
+Playwright 使用本地 Web 预览和断网环境下的离线文件，验证 Excel 导入、开奖后刷新、补抽与作废、跨标签页操作和备份恢复。每次修改应用代码后，先重新构建两个版本。
+
+```bash
+pnpm check
+pnpm build:file
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+已安装 Chrome 的 macOS 或 Linux 环境也可以跳过 Chromium 安装，使用 `PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e`。
+
 ## 构建与部署
 
 ### 标准 Web 构建

@@ -1,6 +1,5 @@
 import type { IPersonConfig } from '@/types/storeType'
 import { readFileData } from './file'
-import { avatarDbStore } from './mediaStore'
 
 export const AVATAR_STORAGE_PREFIX = 'avatar:'
 export const MAX_AVATAR_FILE_BYTES = 5 * 1024 * 1024
@@ -86,22 +85,6 @@ export function resolvePersonAvatar(
     return createInitialsAvatar(person.name || person.uid || '?', person.uid || '')
   }
   return ''
-}
-
-export async function loadAvatarCache(): Promise<Map<string, string>> {
-  const cache = new Map<string, string>()
-  try {
-    const keys = await avatarDbStore.keys()
-    await Promise.all(keys.map(async (key) => {
-      const value = await avatarDbStore.getItem<string>(key)
-      if (value)
-        cache.set(key, value)
-    }))
-  }
-  catch {
-    // Fallback gracefully to deterministic initials avatars when IndexedDB is unavailable.
-  }
-  return cache
 }
 
 export async function compressAvatarFile(file: File, maxDim = 256): Promise<string> {

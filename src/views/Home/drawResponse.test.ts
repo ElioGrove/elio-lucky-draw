@@ -5,11 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import i18n from '@/locales/i18n'
 import useStore from '@/store'
-import { usePersonConfig } from '@/store/personConfig'
+import { getDefaultPersonList } from '@/store/data'
+import { persistRoster, usePersonConfig } from '@/store/personConfig'
 import { usePrizeConfig } from '@/store/prizeConfig'
 import { avatarDbStore, personDbStore } from '@/utils/mediaStore'
 import { clearPersistenceIssue, persistenceIssue } from '@/utils/persistence'
-import { savePersonConfig } from '@/utils/personStorage'
 import { tryAcquireDrawLockSync } from '@/utils/tabSync'
 import Home from './index.vue'
 
@@ -61,11 +61,35 @@ describe('draw result responsiveness and safety', () => {
     return { wrapper, stores }
   }
 
-  it('skips the avatar store when avatars are disabled', async () => {
-    const keys = vi.spyOn(avatarDbStore, 'keys').mockResolvedValue([])
-    const { wrapper } = await showResult()
+  it.each([true, false])('guards delayed avatar reads during card refresh (enabled: %s)', async (enabled) => {
+    const { personConfig, globalConfig } = useStore()
+    globalConfig.setIsShowAvatar(enabled)
+    const list = getDefaultPersonList(2)
+    list[0].avatar = 'avatar:slow'
+    list[0].name = 'First'
+    list[1].name = 'Second'
+    personConfig.addNotPersonList(list)
+    let finish!: (src: string) => void
+    const pending = new Promise<string>((resolve) => {
+      finish = resolve
+    })
+    const read = vi.spyOn(avatarDbStore, 'getItem').mockReturnValue(pending)
+    const wrapper = mount(Home, { attachTo: document.body, global: { plugins: [i18n], stubs: { StarsBackground: true, PrizeList: true } } })
     try {
-      expect(keys).not.toHaveBeenCalled()
+      const cards = wrapper.findAll('.element-card')
+      const first = cards.filter(card => card.get('.card-name').text() === 'First')
+      // Refresh one card from the first group with the second person's data.
+      const target = first.at(-1)!
+      vi.mocked(Math.random).mockReturnValue((cards.indexOf(target) + 0.5) / cards.length)
+      await vi.advanceTimersByTimeAsync(610)
+      expect(target.get('.card-name').text()).toBe('Second')
+      const late = 'data:image/png;base64,AAAA'
+      finish(late)
+      await vi.advanceTimersByTimeAsync(10)
+      expect(read).toHaveBeenCalledTimes(enabled ? 1 : 0)
+      expect(target.get('.card-name').text()).toBe('Second')
+      expect(target.get('img').attributes('src')).toBe(enabled ? list[1].avatar : undefined)
+      expect(first[0].get('img').attributes('src')).toBe(enabled ? late : undefined)
     }
     finally { wrapper.unmount() }
   })
@@ -150,9 +174,7 @@ describe('draw result responsiveness and safety', () => {
       await pending
       return value
     })
-    const unsubscribe = stores.personConfig.$subscribe(() => {
-      void savePersonConfig(stores.personConfig.getAllPersonList)
-    })
+    const unsubscribe = persistRoster(stores.personConfig)
     try {
       await wrapper.get('.lucky-element-card').trigger('click')
       await wrapper.get('dialog[open] .admin-btn-primary').trigger('click')

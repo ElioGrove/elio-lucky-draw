@@ -7,8 +7,7 @@ import svgIcon from '@/components/SvgIcon/index.vue'
 import i18n from '@/locales/i18n'
 // 路由
 import router from '@/router'
-import { usePersonConfig } from '@/store/personConfig'
-import { savePersonConfig } from '@/utils/personStorage'
+import { persistRoster, usePersonConfig } from '@/store/personConfig'
 import App from './App.vue'
 import './style.css'
 import './style/style.scss'
@@ -24,9 +23,7 @@ async function bootstrap() {
   // Hydrate large participant roster from IndexedDB (and migrate legacy localStorage) before mount.
   const personStore = usePersonConfig(pinia)
   await personStore.hydrateFromStorage()
-  personStore.$subscribe(() => {
-    void savePersonConfig(personStore.personConfig.allPersonList)
-  })
+  persistRoster(personStore)
 
   app.mount('#app')
 }

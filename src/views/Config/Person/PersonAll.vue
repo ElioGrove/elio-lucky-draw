@@ -216,14 +216,7 @@ async function handleAvatarUpload(e: Event) {
       }
     }
     finally {
-      // Batch store mutations into one reactive patch so Pinia writes IndexedDB once.
-      if (pendingAvatarUpdates.length > 0) {
-        personConfig.$patch(() => {
-          for (const { person, avatarRef } of pendingAvatarUpdates) {
-            person.avatar = avatarRef
-          }
-        })
-      }
+      personConfig.updateAvatars(pendingAvatarUpdates)
     }
 
     avatarNotice.value = t('admin.avatarUploadResult', { matched, unmatched, skipped })

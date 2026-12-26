@@ -46,3 +46,17 @@ export function rgba(color: string, opacity: number) {
   const { r, g, b } = isHex(color) ? hexToRgba(color) : rgbToRgba(color)
   return `rgba(${r},${g},${b},${alpha})`
 }
+
+// Native color inputs require six hex digits. Keep any alpha in the saved value.
+export function colorInputHex(value: string) {
+  const { r, g, b } = isHex(value) ? hexToRgba(value) : rgbToRgba(value)
+  return `#${[r, g, b].map(channel => Math.max(0, Math.min(255, Math.round(channel))).toString(16).padStart(2, '0')).join('')}`
+}
+
+export function replaceColorRgb(value: string, hex: string) {
+  const color = value.trim()
+  if (isHex(color) && color.length === 9)
+    return hex + color.slice(7)
+  const alpha = color.match(/^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\s*\)$/i)
+  return alpha ? rgba(hex, Number(alpha[1])) : hex
+}

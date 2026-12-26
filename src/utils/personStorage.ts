@@ -10,11 +10,6 @@ const RECOVERY_KEY = 'luck-recovery-personConfig'
 
 let activeWrite: Promise<void> | null = null
 let pendingSource: readonly IPersonConfig[] | null = null
-let localWriteEpoch = 0
-
-export function getPersonWriteEpoch(): number {
-  return localWriteEpoch
-}
 
 export function clonePlainPersonList(list: readonly IPersonConfig[]): IPersonConfig[] {
   return list.map((item) => {
@@ -121,7 +116,6 @@ export function savePersonConfig(allPersonList: readonly IPersonConfig[]): Promi
   if (isApplyingRemoteSync('personConfig'))
     return Promise.resolve()
 
-  localWriteEpoch++
   pendingSource = allPersonList
   if (!activeWrite) {
     activeWrite = drainWriteQueue()

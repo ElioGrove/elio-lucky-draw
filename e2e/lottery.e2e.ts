@@ -1,0 +1,123 @@
+import type { Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { expect, test } from '@playwright/test'
+import * as XLSX from 'xlsx'
+
+const offlineUrl = pathToFileURL(resolve('dist-file/index.html')).href
+const roster = Array.from({ length: 8 }, (_, index) => ({ 编号: `QA${index + 1}`, 姓名: `测试人员${index + 1}` }))
+
+test.beforeEach(async ({ context }) => {
+  await context.route('https://umami.thus.chat/**', route => route.abort())
+})
+
+async function importRoster(page: Page, offline = false) {
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(roster), 'People')
+  await page.goto(offline ? `${offlineUrl}#/config/person/all` : '/config/person/all')
+  await page.locator('#person-import').setInputFiles({
+    name: 'roster.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: XLSX.write(book, { type: 'buffer', bookType: 'xlsx', compression: true }),
+  })
+  await expect(page.locator('.table:not(.table-sm) tbody tr')).toHaveCount(roster.length)
+}
+
+async function draw(page: Page, count = 3) {
+  await page.getByRole('button', { name: /返回抽奖大屏/ }).click()
+  await page.locator('.btn-enter').press('Enter')
+  await page.locator('#menu .btn-start:not(.btn-enter):not(.btn-draw)').press('Enter')
+  await page.locator('.btn-draw').press('Enter')
+  await expect(page.locator('.btn-cancel')).toBeEnabled()
+  const names = page.locator('.lucky-element-card .card-name')
+  await expect(names).toHaveCount(count)
+  const winners = await names.allTextContents()
+  expect(new Set(winners).size).toBe(count)
+  return winners
+}
+
+async function verifyWinners(page: Page, expected: string[]) {
+  const rows = page.locator('.table:not(.table-sm) tbody tr').filter({ hasText: /测试人员/ })
+  await expect(rows).toHaveCount(expected.length)
+  for (const name of expected)
+    await expect(rows.filter({ hasText: name })).toHaveCount(1)
+}
+
+for (const offline of [false, true]) {
+  test(`${offline ? 'offline file' : 'web'} imports Excel and persists revealed winners through reload`, async ({ page, context }) => {
+    if (offline)
+      await context.setOffline(true)
+    await importRoster(page, offline)
+    const winners = await draw(page)
+    await page.reload()
+    await expect(page.locator('.btn-enter')).toBeVisible()
+    await page.goto(offline ? `${offlineUrl}#/config/person/already` : '/config/person/already')
+    await verifyWinners(page, winners)
+  })
+}
+
+test('redraw replaces one winner and void restores all three slots', async ({ page }) => {
+  await importRoster(page)
+  const original = await draw(page)
+  const cards = page.locator('.lucky-element-card')
+  await cards.first().click()
+  await page.locator('dialog[open] .admin-btn-primary').click()
+  await expect(cards.first().locator('.card-name')).not.toHaveText(original[0])
+  await expect(cards).toHaveCount(3)
+  await page.locator('.btn-cancel').click()
+  await page.locator('dialog[open] .admin-btn-primary').click()
+  await expect(cards).toHaveCount(0)
+  await expect(page.locator('#menu .btn-start')).toBeVisible()
+  await page.goto('/config/person/already')
+  await verifyWinners(page, [])
+  await expect(page.getByText('已中奖人数', { exact: false }).first()).toContainText('0')
+  await draw(page)
+})
+
+test('a stale confirmation cannot undo a replacement in another tab', async ({ page, context }) => {
+  await importRoster(page)
+  const admin = await context.newPage()
+  await admin.goto('/config/person/already')
+  await expect(admin.locator('.config-page')).toBeVisible()
+  const original = await draw(page)
+  await page.locator('.btn-cancel').click()
+  await expect(page.locator('dialog[open]')).toBeVisible()
+  await verifyWinners(admin, original)
+  const rows = admin.locator('.table:not(.table-sm) tbody tr')
+  const removed = (await rows.first().locator('td').nth(1).textContent())?.trim()
+  expect(original).toContain(removed)
+  await rows.first().getByRole('button').click()
+  await admin.locator('dialog[open] .admin-btn-primary').click()
+  await expect(rows).toHaveCount(2)
+  await expect(page.locator('.btn-cancel')).toBeDisabled()
+  const [replacement] = await draw(admin, 1)
+  await page.locator('dialog[open] .admin-btn-primary').click()
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  await page.goto('/config/person/already')
+  await verifyWinners(page, [...original.filter(name => name !== removed), replacement])
+})
+
+test('backup restores winners and colors after the roster is cleared', async ({ page }) => {
+  await importRoster(page)
+  const winners = await draw(page)
+  await page.goto('/config/global/face')
+  const color = page.locator('input[type=color]').first()
+  await color.fill('#123456')
+  await expect(page.locator('input[aria-label$="HEX / RGB"]').first()).toHaveValue('#123456')
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: '导出完整备份' }).click()
+  const buffer = await readFile(await (await download).path())
+  expect(JSON.parse(buffer.toString()).version).toBe(1)
+  await page.goto('/config/person/all')
+  await page.getByRole('button', { name: '删除全部' }).click()
+  await page.locator('dialog[open] .admin-btn-danger-solid').click()
+  await expect(page.getByRole('button', { name: /人员列表 0/ })).toBeVisible()
+  await page.goto('/config/global/face')
+  await color.fill('#abcdef')
+  await page.locator('#backup-import').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer })
+  await Promise.all([page.waitForEvent('load'), page.locator('dialog[open] .admin-btn-primary').click()])
+  await expect(color).toHaveValue('#123456')
+  await page.goto('/config/person/already')
+  await verifyWinners(page, winners)
+})

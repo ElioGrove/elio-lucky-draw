@@ -164,8 +164,8 @@ export const useGlobalConfig = defineStore('global', {
       this.globalConfig.theme.textSize = textSize
     },
     // 设置图案颜色
-    setPatterColor(patterColor: string) {
-      this.globalConfig.theme.patternColor = patterColor
+    setPatternColor(patternColor: string) {
+      this.globalConfig.theme.patternColor = patternColor
     },
     // 设置图案列表
     setPatternList(patternList: number[]) {

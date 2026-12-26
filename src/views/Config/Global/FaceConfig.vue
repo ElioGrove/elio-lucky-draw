@@ -3,7 +3,6 @@ import daisyuiThemes from 'daisyui/src/theming/themes'
 
 import { storeToRefs } from 'pinia'
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { ColorPicker } from 'vue3-colorpicker'
 import { useI18n } from 'vue-i18n'
 import ConfirmDialog from '@/components/ConfirmDialog/index.vue'
 import DataBackup from '@/components/DataBackup/index.vue'
@@ -16,8 +15,8 @@ import { createBackupWithFallback, downloadBlob, restoreBackup, validateBackup }
 import { isHex, isRgbOrRgba, rgba } from '@/utils/color'
 import { formatMediaName } from '@/utils/mediaStore'
 import { isIntegerInRange, numericLimits } from '@/utils/validation'
+import ColorField from './ColorField.vue'
 import PatternSetting from './components/PatternSetting.vue'
-import 'vue3-colorpicker/style.css'
 
 const { t } = useI18n()
 const globalConfig = useStore().globalConfig
@@ -172,7 +171,7 @@ watch(luckyCardColorValue, (val: string) => {
   globalConfig.setLuckyCardColor(val)
 }, { deep: true })
 watch(patternColorValue, (val: string) => {
-  globalConfig.setPatterColor(val)
+  globalConfig.setPatternColor(val)
 })
 watch(textColorValue, (val: string) => {
   globalConfig.setTextColor(val)
@@ -333,27 +332,9 @@ onUnmounted(() => clearTimeout(layoutToastTimer))
         </div>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div class="config-field">
-            <span class="label"><span class="label-text">{{ t('table.cardColor') }}</span></span>
-            <div class="flex items-center gap-3 rounded-lg border border-zinc-200 px-3 py-2">
-              <ColorPicker v-model="cardColorValue" v-model:pure-color="cardColorValue" />
-              <code class="text-xs text-zinc-600">{{ cardColorValue }}</code>
-            </div>
-          </div>
-          <div class="config-field">
-            <span class="label"><span class="label-text">{{ t('table.winnerColor') }}</span></span>
-            <div class="flex items-center gap-3 rounded-lg border border-zinc-200 px-3 py-2">
-              <ColorPicker v-model="luckyCardColorValue" v-model:pure-color="luckyCardColorValue" />
-              <code class="text-xs text-zinc-600">{{ luckyCardColorValue }}</code>
-            </div>
-          </div>
-          <div class="config-field">
-            <span class="label"><span class="label-text">{{ t('table.textColor') }}</span></span>
-            <div class="flex items-center gap-3 rounded-lg border border-zinc-200 px-3 py-2">
-              <ColorPicker v-model="textColorValue" v-model:pure-color="textColorValue" />
-              <code class="text-xs text-zinc-600">{{ textColorValue }}</code>
-            </div>
-          </div>
+          <ColorField v-model="cardColorValue" :label="t('table.cardColor')" />
+          <ColorField v-model="luckyCardColorValue" :label="t('table.winnerColor')" />
+          <ColorField v-model="textColorValue" :label="t('table.textColor')" />
         </div>
 
         <div class="grid grid-cols-1 gap-4 border-t border-zinc-100 pt-5 sm:grid-cols-3">
@@ -399,13 +380,7 @@ onUnmounted(() => clearTimeout(layoutToastTimer))
         </div>
       </header>
       <div class="config-section-body space-y-5">
-        <div class="config-field max-w-xs">
-          <span class="label"><span class="label-text">{{ t('table.highlightColor') }}</span></span>
-          <div class="flex items-center gap-3 rounded-lg border border-zinc-200 px-3 py-2">
-            <ColorPicker v-model="patternColorValue" v-model:pure-color="patternColorValue" />
-            <code class="text-xs text-zinc-600">{{ patternColorValue }}</code>
-          </div>
-        </div>
+        <ColorField v-model="patternColorValue" :label="t('table.highlightColor')" class="max-w-xs" />
         <div class="overflow-x-auto">
           <div class="w-max min-w-full">
             <PatternSetting

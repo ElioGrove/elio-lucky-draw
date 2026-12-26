@@ -2,7 +2,8 @@ import type { IPersonConfig, IPrizeConfig } from '@/types/storeType'
 
 import dayjs from 'dayjs'
 import { defineStore } from 'pinia'
-import { getPersonWriteEpoch, loadPersonConfig } from '@/utils/personStorage'
+import { watch } from 'vue'
+import { loadPersonConfig, savePersonConfig } from '@/utils/personStorage'
 import { runAsRemoteSync } from '@/utils/tabSync'
 import { getDefaultPersonList } from './data'
 import { usePrizeConfig } from './prizeConfig'
@@ -10,12 +11,17 @@ import { usePrizeConfig } from './prizeConfig'
 export const usePersonConfig = defineStore('person', {
   state() {
     return {
+      // Only local edits advance this counter. Hydration must never echo a remote write.
+      rosterRevision: 0,
       personConfig: {
         allPersonList: [] as IPersonConfig[],
       },
     }
   },
   getters: {
+    peopleById(state): ReadonlyMap<number, IPersonConfig> {
+      return new Map(state.personConfig.allPersonList.map(person => [person.id, person]))
+    },
     // 获取全部人员名单
     getAllPersonList(state) {
       return state.personConfig.allPersonList
@@ -42,24 +48,41 @@ export const usePersonConfig = defineStore('person', {
   },
   actions: {
     async hydrateFromStorage(shouldDefer?: () => boolean): Promise<boolean> {
-      const epoch = getPersonWriteEpoch()
+      const revision = this.rosterRevision
       const loaded = await loadPersonConfig()
       if (!loaded)
         return false
-      if (getPersonWriteEpoch() !== epoch || shouldDefer?.())
+      if (this.rosterRevision !== revision || shouldDefer?.())
         return false
       await runAsRemoteSync('personConfig', () => {
-        this.personConfig = {
-          allPersonList: loaded.allPersonList,
-        }
+        this.applyRemoteState(loaded)
       })
       return true
     },
     updatePersonLayout(rowCount: number) {
+      let changed = false
       this.personConfig.allPersonList.forEach((person, index) => {
-        person.x = index % rowCount + 1
-        person.y = Math.floor(index / rowCount) + 1
+        const x = index % rowCount + 1
+        const y = Math.floor(index / rowCount) + 1
+        if (person.x !== x || person.y !== y) {
+          person.x = x
+          person.y = y
+          changed = true
+        }
       })
+      if (changed)
+        this.rosterRevision++
+    },
+    updateAvatars(updates: Array<{ person: IPersonConfig, avatarRef: string }>) {
+      let changed = false
+      for (const { person, avatarRef } of updates) {
+        if (this.peopleById.get(person.id) === person && person.avatar !== avatarRef) {
+          person.avatar = avatarRef
+          changed = true
+        }
+      }
+      if (changed)
+        this.rosterRevision++
     },
     // 添加未中奖人员
     addNotPersonList(personList: IPersonConfig[]) {
@@ -69,31 +92,35 @@ export const usePersonConfig = defineStore('person', {
       personList.forEach((item: IPersonConfig) => {
         this.personConfig.allPersonList.push(item)
       })
+      this.rosterRevision++
     },
     // 添加已中奖人员
     addAlreadyPersonList(personList: IPersonConfig[], prize: IPrizeConfig | null) {
       if (personList.length <= 0 || prize == null) {
         return
       }
-      const peopleById = new Map(this.personConfig.allPersonList.map(item => [item.id, item]))
       const prizeTime = dayjs().format('YYYY-MM-DD HH:mm:ss')
-      personList.forEach((person: IPersonConfig) => {
-        const item = peopleById.get(person.id)
-        if (item) {
+      let changed = false
+      for (const person of personList) {
+        const item = this.peopleById.get(person.id)
+        if (item && !item.prizeId.includes(String(prize.id))) {
           item.isWin = true
           item.prizeName.push(prize.name)
           item.prizeTime.push(prizeTime)
           item.prizeId.push(String(prize.id))
+          changed = true
         }
-      })
+      }
+      if (changed)
+        this.rosterRevision++
     },
     // 从已中奖移动到未中奖（撤回该人员全部中奖记录并回滚奖项进度）
     moveAlreadyToNot(person: IPersonConfig) {
       if (person.id === undefined || person.id == null) {
         return
       }
-      const stored = this.personConfig.allPersonList.find(item => item.id === person.id)
-      if (!stored)
+      const stored = this.peopleById.get(person.id)
+      if (!stored?.isWin)
         return
       const prizeIds = [...stored.prizeId]
       const prizeNames = [...stored.prizeName]
@@ -101,6 +128,7 @@ export const usePersonConfig = defineStore('person', {
       stored.prizeName = []
       stored.prizeTime = []
       stored.prizeId = []
+      this.rosterRevision++
       const prizeStore = usePrizeConfig()
       prizeStore.rollbackPrizeWins(prizeIds)
       if (prizeIds.length > 0) {
@@ -117,7 +145,7 @@ export const usePersonConfig = defineStore('person', {
       if (person.id === undefined || person.id == null) {
         return
       }
-      const stored = this.personConfig.allPersonList.find(item => item.id === person.id)
+      const stored = this.peopleById.get(person.id)
       if (!stored)
         return
       const targetPrizeId = String(prizeId)
@@ -143,10 +171,10 @@ export const usePersonConfig = defineStore('person', {
         return 0
       }
       const targetPrizeId = String(prizeId)
-      const idSet = new Set(personIds)
       let removedCount = 0
-      for (const stored of this.personConfig.allPersonList) {
-        if (!idSet.has(stored.id))
+      for (const id of new Set(personIds)) {
+        const stored = this.peopleById.get(id)
+        if (!stored)
           continue
         const idx = stored.prizeId.lastIndexOf(targetPrizeId)
         if (idx === -1)
@@ -157,6 +185,8 @@ export const usePersonConfig = defineStore('person', {
         stored.isWin = stored.prizeId.length > 0
         removedCount++
       }
+      if (removedCount)
+        this.rosterRevision++
       return removedCount
     },
     // 清除指定奖项在全体人员上的中奖记录（用于重置/删除奖项时保持数据一致）
@@ -184,6 +214,8 @@ export const usePersonConfig = defineStore('person', {
         stored.isWin = nextIds.length > 0
         affected++
       }
+      if (affected)
+        this.rosterRevision++
       return affected
     },
     countWinnersForPrize(prizeId: number | string): number {
@@ -198,13 +230,14 @@ export const usePersonConfig = defineStore('person', {
     // 删除指定人员
     deletePerson(person: IPersonConfig) {
       if (person.id !== undefined && person.id != null) {
-        const stored = this.personConfig.allPersonList.find(item => item.id === person.id)
+        const stored = this.peopleById.get(person.id)
         if (!stored)
           return
         const prizeIds = [...stored.prizeId]
         const prizeNames = [...stored.prizeName]
         const wasWinner = stored.isWin && prizeIds.length > 0
         this.personConfig.allPersonList = this.personConfig.allPersonList.filter((item: IPersonConfig) => item.id !== person.id)
+        this.rosterRevision++
         const prizeStore = usePrizeConfig()
         prizeStore.rollbackPrizeWins(prizeIds)
         if (wasWinner) {
@@ -220,19 +253,24 @@ export const usePersonConfig = defineStore('person', {
     // 删除所有人员
     deleteAllPerson() {
       this.personConfig.allPersonList = []
+      this.rosterRevision++
     },
     // 重置已中奖人员
     resetAlreadyPerson() {
-      this.personConfig.allPersonList.forEach((item: IPersonConfig) => {
+      const winners = this.getAlreadyPersonList
+      for (const item of winners) {
         item.isWin = false
         item.prizeName = []
         item.prizeTime = []
         item.prizeId = []
-      })
+      }
+      if (winners.length)
+        this.rosterRevision++
     },
     setDefaultPersonList() {
       // 每次调用时生成新的随机数据
       this.personConfig.allPersonList = getDefaultPersonList(50)
+      this.rosterRevision++
     },
     applyRemoteState(next: { allPersonList: IPersonConfig[] }) {
       this.personConfig = {
@@ -241,9 +279,14 @@ export const usePersonConfig = defineStore('person', {
     },
     // 重置所有配置
     reset() {
-      this.personConfig = {
-        allPersonList: [] as IPersonConfig[],
-      }
+      this.deleteAllPerson()
     },
   },
 })
+
+// Vue batches synchronous actions (import + layout, revoke + redraw) into one save.
+export function persistRoster(store: ReturnType<typeof usePersonConfig>) {
+  return watch(() => store.rosterRevision, () => {
+    void savePersonConfig(store.getAllPersonList)
+  })
+}

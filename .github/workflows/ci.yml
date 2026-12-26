@@ -30,3 +30,8 @@ jobs:
 
       - name: Build offline bundle
         run: pnpm build:file
+
+      - name: Test web and offline builds in Chromium
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm test:e2e

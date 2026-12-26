@@ -1,6 +1,6 @@
 import type { IPersonConfig } from '@/types/storeType'
 import { describe, expect, it, vi } from 'vitest'
-import { useElementStyle } from './useElement'
+import { applyCardStyle, updateCardContent } from './cardElement'
 
 describe('card style updates', () => {
   it('does not accumulate event listeners and uses the latest hover color', () => {
@@ -9,9 +9,11 @@ describe('card style updates', () => {
     const addListener = vi.spyOn(element, 'addEventListener')
     const person = { name: '<img src=x>', department: '<script>', identity: 'Engineer' } as IPersonConfig
     for (let index = 0; index < 20; index++) {
-      useElementStyle(element, person, 0, [], '#ffffff', '#ff0000', { width: 140, height: 200 }, 30)
+      applyCardStyle(element, { color: '#ff0000', size: { width: 140, height: 200 }, textSize: 30 })
+      updateCardContent(element, person)
     }
-    useElementStyle(element, person, 0, [], '#ffffff', '#00ff00', { width: 140, height: 200 }, 30, 'lucky')
+    applyCardStyle(element, { color: '#00ff00', size: { width: 140, height: 200 }, textSize: 30, winner: true })
+    updateCardContent(element, person)
     element.dispatchEvent(new MouseEvent('mouseenter'))
 
     expect(addListener).not.toHaveBeenCalled()
@@ -26,7 +28,8 @@ describe('card style updates', () => {
     avatar.style.display = 'none'
     element.append(...Array.from({ length: 3 }, () => document.createElement('div')), avatar)
     const person = { avatar: 'https://randomuser.me/api/portraits/men/1.jpg' } as IPersonConfig
-    useElementStyle(element, person, 0, [], '#ffffff', '#ff0000', { width: 140, height: 200 }, 30)
+    applyCardStyle(element, { color: '#ff0000', size: { width: 140, height: 200 }, textSize: 30 })
+    updateCardContent(element, person)
 
     expect(avatar.hasAttribute('src')).toBe(false)
   })

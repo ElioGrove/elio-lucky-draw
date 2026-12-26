@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { hexToRgba, isHex, isRgbOrRgba, rgba } from './color'
+import { colorInputHex, hexToRgba, isHex, isRgbOrRgba, replaceColorRgb, rgba } from './color'
 
 describe('color conversion helpers', () => {
+  it('keeps legacy alpha values when picking another color', () => {
+    expect(colorInputHex('#0f8')).toBe('#00ff88')
+    expect(colorInputHex('rgba(1, 2, 255, 0.2)')).toBe('#0102ff')
+    expect(replaceColorRgb('#abcdef70', '#ffffff')).toBe('#ffffff70')
+    expect(replaceColorRgb('rgba(1, 2, 255, 0)', '#ff0000')).toBe('rgba(255,0,0,0)')
+  })
+
   it('supports 3-digit and 6-digit hex and preserves zero opacity', () => {
     expect(isHex('#fff')).toBe(true)
     expect(isHex('#ff00aa')).toBe(true)
