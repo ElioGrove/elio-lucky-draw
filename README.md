@@ -2,8 +2,6 @@
 
 基于 Vue 3 + TypeScript + Three.js 构建的纯前端开源抽奖系统。支持 3D 球面动画抽奖、Excel 名单导入导出、多奖项与分批抽取、主题与背景音乐自定义以及完整数据备份恢复。所有活动数据均保存在浏览器本地，无需后端服务，适合年会、活动、课堂等场景使用。
 
-> 本项目基于 [LOG1997/log-lottery](https://github.com/LOG1997/log-lottery) 二次开发与维护。
-
 ## 功能特性
 
 - **3D 动画与公平抽奖**：基于 Three.js (CSS3D) 呈现网格与 3D 球面过渡动画；使用浏览器 `crypto.getRandomValues` 无偏不放回随机抽样，支持空格 / Esc 快捷键操作。
@@ -138,3 +136,7 @@ pnpm build:file
 代码基于 [MIT License](LICENSE) 开源。
 
 > 说明：项目内置的第三方音频素材沿用自上游项目，不在本仓库代码 MIT 许可证授权范围内，详情见 `src/assets/audio/README.md`。
+
+## 致谢
+
+本项目源自 [LOG1997/log-lottery](https://github.com/LOG1997/log-lottery)，感谢原作者及贡献者。
