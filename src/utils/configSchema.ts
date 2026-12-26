@@ -1,9 +1,11 @@
 import z from 'zod'
-import { numericLimits } from './validation'
+import { isDrawablePrize, numericLimits } from './validation'
 
 const integer = (min: number, max: number) => z.number().int().min(min).max(max)
 const id = z.union([z.string(), z.number().finite()])
+const prizeId = id.transform(String).pipe(z.string().min(1))
 const media = z.object({ id, name: z.string(), url: z.string() })
+const libraryItem = media.extend({ id: id.transform(String) })
 const batch = z.object({ id: z.string(), count: integer(...numericLimits.prizeCount), isUsedCount: integer(0, numericLimits.prizeCount[1]) })
 const auditWinner = z.object({ uid: z.string(), name: z.string() })
 const auditEntry = z.object({
@@ -15,7 +17,7 @@ const auditEntry = z.object({
   winners: z.array(auditWinner).max(100),
 })
 const prize = z.object({
-  id,
+  id: id.transform(String),
   name: z.string(),
   sort: z.number().finite(),
   isAll: z.boolean(),
@@ -32,25 +34,66 @@ const prize = z.object({
   && p.separateCount.countList.reduce((sum, b) => sum + b.count, 0) === p.count
   && p.separateCount.countList.reduce((sum, b) => sum + b.isUsedCount, 0) === p.isUsedCount
 )))
-const person = z.object({
+const win = z.object({ prizeId, prizeName: z.string(), time: z.string() })
+const personFields = z.object({
   id: z.number().finite(),
   uid: z.string(),
   name: z.string(),
   department: z.string(),
   identity: z.string(),
   avatar: z.string(),
-  isWin: z.boolean(),
   x: z.number().finite().default(1),
   y: z.number().finite().default(1),
   createTime: z.string(),
   updateTime: z.string(),
+})
+// Reject contradictory legacy arrays before pairing them. Preserve custom Excel columns.
+const legacyPerson = personFields.extend({
+  isWin: z.boolean(),
   prizeName: z.array(z.string()),
-  prizeId: z.array(z.string()),
+  prizeId: z.array(prizeId),
   prizeTime: z.array(z.string()),
+  wins: z.never().optional(),
 }).passthrough().refine(p => p.isWin === (p.prizeId.length > 0)
   && p.prizeName.length === p.prizeId.length
-  && p.prizeTime.length === p.prizeId.length
-  && (p.prizeId.length < 2 || new Set(p.prizeId).size === p.prizeId.length))
+  && p.prizeTime.length === p.prizeId.length).transform(({ isWin: _isWin, prizeName, prizeId, prizeTime, ...person }) => ({
+  ...person,
+  wins: prizeId.map((id, i) => ({ prizeId: id, prizeName: prizeName[i], time: prizeTime[i] })),
+}))
+const person = z.union([
+  personFields.extend({
+    wins: z.array(win),
+    isWin: z.never().optional(),
+    prizeName: z.never().optional(),
+    prizeTime: z.never().optional(),
+    prizeId: z.never().optional(),
+  }).passthrough(),
+  legacyPerson,
+]).refine(p => p.wins.length < 2 || new Set(p.wins.map(w => w.prizeId)).size === p.wins.length)
+
+export const auditLogLimit = 10000
+const prizeState = z.object({
+  prizeList: z.array(prize).max(1000),
+  currentPrizeId: prizeId.nullable().optional(),
+  currentPrize: prize.optional(),
+  temporaryPrize: prize,
+  auditLog: z.array(auditEntry).max(auditLogLimit).default([]),
+}).refine(({ prizeList, temporaryPrize, currentPrizeId, currentPrize }) => {
+  const active = temporaryPrize.isShow ? [...prizeList, temporaryPrize] : prizeList
+  const ids = new Set(active.map(p => p.id))
+  return ids.size === active.length && !ids.has('')
+    && (currentPrizeId === undefined ? !!currentPrize : !currentPrize && (currentPrizeId === null || ids.has(currentPrizeId)))
+}).transform(({ currentPrize, currentPrizeId, ...state }) => {
+  // Old snapshots kept a detached copy. Only the ID can be trusted.
+  if (currentPrizeId !== undefined)
+    return { ...state, currentPrizeId }
+  const { temporaryPrize, prizeList } = state
+  const linked = temporaryPrize.isShow && temporaryPrize.id === currentPrize?.id
+    ? temporaryPrize
+    : prizeList.find(p => p.id === currentPrize?.id)
+  const fallback = isDrawablePrize(temporaryPrize) ? temporaryPrize : prizeList.find(isDrawablePrize)
+  return { ...state, currentPrizeId: (linked ?? fallback)?.id ?? null }
+})
 
 function migratePrizeListVisibility(value: unknown) {
   if (value && typeof value === 'object' && 'isSHowPrizeList' in value && !('isShowPrizeList' in value))
@@ -76,23 +119,18 @@ export const configSchemas = {
       textSize: integer(...numericLimits.textSize),
       patternColor: z.string(),
       patternList: z.array(integer(0, 1000000)),
-      background: media.partial(),
+      background: libraryItem.partial(),
     }),
-    musicList: z.array(media).max(1000),
+    musicList: z.array(libraryItem).max(1000),
     musicVolume: integer(0, 100).default(100),
     musicMuted: z.boolean().default(false),
-    imageList: z.array(media).max(1000),
+    imageList: z.array(libraryItem).max(1000),
   })) }),
   personConfig: z.object({ personConfig: z.object({
     allPersonList: z.array(person).max(100000),
     alreadyPersonList: z.array(person).max(100000).optional(),
   }).refine(p => new Set(p.allPersonList.map(person => person.id)).size === p.allPersonList.length) }),
-  prizeConfig: z.object({ prizeConfig: z.object({
-    prizeList: z.array(prize).max(1000),
-    currentPrize: prize,
-    temporaryPrize: prize,
-    auditLog: z.array(auditEntry).max(10000).default([]),
-  }) }),
+  prizeConfig: z.object({ prizeConfig: prizeState }),
 }
 export type ConfigKey = keyof typeof configSchemas
 export const configKeys = Object.keys(configSchemas) as ConfigKey[]

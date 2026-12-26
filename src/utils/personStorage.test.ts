@@ -21,14 +21,11 @@ function makePerson(index: number): IPersonConfig {
     department: 'Engineering',
     identity: 'Member',
     avatar: '',
-    isWin: false,
     x: 1,
     y: 1,
     createTime: '2026-12-09 00:00:00',
     updateTime: '2026-12-09 00:00:00',
-    prizeName: [],
-    prizeId: [],
-    prizeTime: [],
+    wins: [],
   }
 }
 
@@ -79,6 +76,29 @@ describe('personStorage (IndexedDB migration & large roster)', () => {
     expect(loaded?.allPersonList).toHaveLength(2)
     expect(localStorage.getItem(PERSON_STORAGE_KEY)).toBeNull()
     expect(idb.has(PERSON_STORAGE_KEY)).toBe(true)
+  })
+
+  it('upgrades old IndexedDB histories in memory and keeps snapshots detached from edits', async () => {
+    const { wins: _wins, ...person } = makePerson(1)
+    const legacy = { ...person, isWin: true, prizeId: ['007'], prizeName: ['现场奖'], prizeTime: ['T1'] }
+    idb.set(PERSON_STORAGE_KEY, { personConfig: { allPersonList: [legacy] } })
+    const loaded = (await loadPersonConfig())!
+    expect(loaded.allPersonList[0].wins).toEqual([{ prizeId: '007', prizeName: '现场奖', time: 'T1' }])
+    await savePersonConfig(loaded.allPersonList)
+    loaded.allPersonList[0].wins[0].prizeName = 'Changed'
+    const saved = (await loadPersonConfig())!
+    expect(saved.allPersonList[0].wins[0].prizeName).toBe('现场奖')
+    expect(saved.allPersonList[0]).not.toHaveProperty('isWin')
+  })
+
+  it('preserves invalid old arrays for recovery instead of guessing a winner', async () => {
+    const { wins: _wins, ...person } = makePerson(1)
+    const raw = { personConfig: { allPersonList: [{ ...person, isWin: true, prizeId: ['1'], prizeTime: [], prizeName: ['a'] }] } }
+    idb.set(PERSON_STORAGE_KEY, raw)
+    expect(await loadPersonConfig()).toBeNull()
+    expect(persistenceIssue.value).toBe('error.configRecovery')
+    expect(localStorage.getItem('luck-recovery-personConfig')).toBe(JSON.stringify(raw))
+    expect(idb.get(PERSON_STORAGE_KEY)).toBe(raw)
   })
 
   it('persists and reloads a 20,000-person roster in IndexedDB without writing to localStorage', async () => {

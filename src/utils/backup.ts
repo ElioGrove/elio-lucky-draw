@@ -5,6 +5,7 @@ import { audioDbStore, avatarDbStore, imageDbStore, personDbStore } from './medi
 import { PERSON_STORAGE_KEY } from './personStorage'
 import { broadcastReload } from './tabSync'
 
+export const backupVersion = 2
 export const maxBackupSize = 200 * 1024 * 1024
 const imageStore = imageDbStore
 const audioStore = audioDbStore
@@ -13,7 +14,7 @@ const mediaEntries = z.array(z.tuple([z.string(), z.string()])).max(1000)
 const avatarEntries = z.array(z.tuple([z.string(), z.string()])).max(20000)
 const schema = z.object({
   format: z.literal('luck-backup'),
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(backupVersion)]),
   createdAt: z.string(),
   global: configSchemas.globalConfig,
   people: configSchemas.personConfig,
@@ -34,10 +35,10 @@ export function validateBackup(value: unknown): Backup {
   const prizes = temporaryPrize.isShow ? [...prizeList, temporaryPrize] : prizeList
   const counts = new Map<string, number>()
   for (const person of backup.people.personConfig.allPersonList) {
-    for (const id of person.prizeId)
+    for (const { prizeId: id } of person.wins)
       counts.set(id, (counts.get(id) ?? 0) + 1)
   }
-  if (prizes.some(prize => (counts.get(String(prize.id)) ?? 0) !== prize.isUsedCount))
+  if (prizes.some(prize => (counts.get(prize.id) ?? 0) !== prize.isUsedCount))
     throw new Error('Inconsistent prize progress')
 
   for (const [entries, prefix] of [[backup.images, 'image/'], [backup.audio, 'audio/'], [backup.avatars, 'image/']] as const) {
@@ -50,7 +51,7 @@ export function validateBackup(value: unknown): Backup {
   const audioKeys = new Set(backup.audio.map(([key]) => key))
   const avatarKeys = new Set(backup.avatars.map(([key]) => key))
   const global = backup.global.globalConfig
-  const pictures = [...backup.prizes.prizeConfig.prizeList, backup.prizes.prizeConfig.currentPrize, backup.prizes.prizeConfig.temporaryPrize].map(p => p.picture)
+  const pictures = [...backup.prizes.prizeConfig.prizeList, backup.prizes.prizeConfig.temporaryPrize].map(p => p.picture)
   pictures.push({ id: global.theme.background.id ?? '', name: global.theme.background.name ?? '', url: global.theme.background.url ?? '' })
   if (global.imageList.some(m => m.url === 'Storage' && !imageKeys.has(String(m.id)))
     || pictures.some(m => m.url === 'Storage' && !imageKeys.has(String(m.id)))
@@ -64,23 +65,61 @@ export function validateBackup(value: unknown): Backup {
   return backup
 }
 
-async function readMedia(store: LocalForage) {
+export class BackupSizeError extends Error {}
+
+// Use a single cursor per store. Returning a value stops localforage iteration,
+// including drivers that don't propagate exceptions thrown inside the callback.
+async function readMedia(store: LocalForage, budget: { remaining: number }) {
   const entries: Array<[string, string]> = []
-  for (const key of await store.keys()) {
-    const value = await store.getItem<string>(key)
-    if (value !== null)
-      entries.push([key, value])
-  }
+  const stopped = await store.iterate<string, true | undefined>((value, key) => {
+    if (typeof value !== 'string')
+      return true
+    // Data URLs are ASCII. Count a lower bound here and check exact UTF-8 bytes below.
+    budget.remaining -= value.length + key.length
+    if (budget.remaining < 0)
+      return true
+    entries.push([key, value])
+  })
+  if (budget.remaining < 0)
+    throw new BackupSizeError('Backup exceeds size limit')
+  if (stopped)
+    throw new Error('Invalid media')
   return entries
 }
 
 export async function createBackup(global: unknown, people: unknown, prizes: unknown) {
-  const snapshot = JSON.parse(JSON.stringify({ global, people, prizes }))
-  const [images, audio, avatars] = await Promise.all([readMedia(imageStore), readMedia(audioStore), readMedia(avatarStore)])
-  const backup = validateBackup({ format: 'luck-backup', version: 1, createdAt: new Date().toISOString(), ...snapshot, images, audio, avatars })
-  const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' })
+  const snapshot = JSON.stringify({ global, people, prizes })
+  const budget = { remaining: maxBackupSize - new Blob([snapshot]).size }
+  if (budget.remaining < 0)
+    throw new BackupSizeError('Backup exceeds size limit')
+  const images = await readMedia(imageStore, budget)
+  const audio = await readMedia(audioStore, budget)
+  const avatars = await readMedia(avatarStore, budget)
+  const backup = validateBackup({
+    format: 'luck-backup',
+    version: backupVersion,
+    createdAt: new Date().toISOString(),
+    ...JSON.parse(snapshot),
+    images,
+    audio,
+    avatars,
+  })
+  // Build the JSON from parts so large media never need a single giant string.
+  const { images: imageData, audio: audioData, avatars: avatarData, ...event } = backup
+  const parts: string[] = [JSON.stringify(event).slice(0, -1)]
+  for (const [name, entries] of [['images', imageData], ['audio', audioData], ['avatars', avatarData]] as const) {
+    parts.push(`,"${name}":[`)
+    entries.forEach((entry, i) => {
+      if (i)
+        parts.push(',')
+      parts.push(JSON.stringify(entry))
+    })
+    parts.push(']')
+  }
+  parts.push('}')
+  const blob = new Blob(parts, { type: 'application/json' })
   if (blob.size > maxBackupSize)
-    throw new Error('Backup exceeds size limit')
+    throw new BackupSizeError('Backup exceeds size limit')
   return blob
 }
 

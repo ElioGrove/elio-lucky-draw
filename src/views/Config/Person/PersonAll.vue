@@ -36,9 +36,9 @@ const statusFilter = ref<'all' | 'notWin' | 'won'>('all')
 const filteredPersonList = computed(() => {
   const keyword = searchQuery.value.trim().toLowerCase()
   return allPersonList.value.filter((person) => {
-    if (statusFilter.value === 'won' && !person.isWin)
+    if (statusFilter.value === 'won' && !person.wins.length)
       return false
-    if (statusFilter.value === 'notWin' && person.isWin)
+    if (statusFilter.value === 'notWin' && person.wins.length)
       return false
     if (!keyword)
       return true
@@ -90,14 +90,11 @@ function submitNewPerson() {
     department: newPersonForm.value.department.trim(),
     identity: newPersonForm.value.identity.trim(),
     avatar: '',
-    isWin: false,
     x: 1,
     y: 1,
     createTime: now,
     updateTime: now,
-    prizeName: [],
-    prizeId: [],
-    prizeTime: [],
+    wins: [],
   }
   personConfig.addNotPersonList([entry])
   personConfig.updatePersonLayout(globalConfig.getRowCount)
@@ -142,7 +139,7 @@ async function handleFileChange(e: Event) {
     const { importPeople } = await import('@/utils/importWorker')
     const dataBinary = await readFileBinary(file)
     const mappedData = await importPeople(dataBinary)
-    const allData = addOtherInfo(mappedData) as IPersonConfig[]
+    const allData = addOtherInfo(mappedData)
     const replace = async () => {
       await avatarDbStore.clear().catch(() => {})
       personConfig.deleteAllPerson()
@@ -266,7 +263,7 @@ function confirmDeleteAll() {
 }
 
 function delPersonItem(row: IPersonConfig) {
-  const msg = row.isWin
+  const msg = row.wins.length
     ? t('dialog.deleteWonPerson', { name: row.name })
     : t('dialog.deletePerson', { name: row.name })
   confirmDialog.value?.open(
@@ -317,7 +314,7 @@ const tableColumns = computed(() => [
     label: t('data.isWin'),
     props: 'isWin',
     formatValue(row: IPersonConfig) {
-      return row.isWin ? `${t('data.yes')}（${row.prizeName.join('、')}）` : t('data.no')
+      return row.wins.length ? `${t('data.yes')}（${row.wins.map(win => win.prizeName).join('、')}）` : t('data.no')
     },
   },
   {

@@ -221,12 +221,9 @@ function generateDefaultPersonList(count: number = 50): IPersonConfig[] {
       x,
       y,
       id: i,
-      isWin: false,
       createTime: currentTime,
       updateTime: currentTime,
-      prizeName: [],
-      prizeTime: [],
-      prizeId: [],
+      wins: [],
     })
   }
 
@@ -347,7 +344,6 @@ export const defaultPrizeList = <IPrizeConfig[]>[
     frequency: 1,
   },
 ]
-export const defaultCurrentPrize: IPrizeConfig = structuredClone(defaultPrizeList[0])
 export const defaultTemporaryPrize = <IPrizeConfig>{
   id: '',
   name: '',

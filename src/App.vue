@@ -9,8 +9,9 @@ import { DrawStatus } from '@/store/system'
 import { themeChange } from '@/utils'
 import { createBestEffortBackup, downloadBlob } from '@/utils/backup'
 import { parseConfig } from '@/utils/configSchema'
-import { markPrizesSynced, persistenceIssue } from '@/utils/persistence'
+import { markPrizesSynced, persistenceIssue, prizeStoragePressure } from '@/utils/persistence'
 import { remoteDrawActive, runAsRemoteSync, startTabSync } from '@/utils/tabSync'
+import { isDrawablePrize } from '@/utils/validation'
 
 const BROWSER_TIP_STORAGE_KEY = 'luck-browser-tip-dismissed'
 
@@ -31,7 +32,8 @@ let stopTabSync: (() => void) | undefined
 
 // 设置当前奖列表
 function setCurrentPrize() {
-  prizeConfig.selectNextAvailablePrize(true)
+  if (!isDrawablePrize(prizeConfig.getCurrentPrize))
+    prizeConfig.selectNextAvailablePrize(true)
 }
 
 function detectMobile(): boolean {
@@ -86,7 +88,7 @@ async function applyRemoteStore(key: ConfigKey) {
     const parsed = parseConfig(key, JSON.parse(raw))
     if (key === 'globalConfig' && 'globalConfig' in parsed) {
       await runAsRemoteSync('globalConfig', () => {
-        globalConfig.applyRemoteState(parsed.globalConfig as Parameters<typeof globalConfig.applyRemoteState>[0])
+        globalConfig.applyRemoteState(parsed.globalConfig)
       })
       themeChange(parsed.globalConfig.theme.name)
     }
@@ -151,12 +153,12 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    v-if="persistenceIssue"
+    v-if="persistenceIssue || prizeStoragePressure"
     role="alert"
     data-theme="light"
     class="fixed inset-x-0 top-0 z-50 flex flex-wrap items-center justify-center gap-3 border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-950 shadow-md"
   >
-    <span class="font-medium">{{ t(persistenceIssue) }}</span>
+    <span class="font-medium">{{ t(persistenceIssue || 'error.storagePressure') }}</span>
     <button
       type="button"
       class="admin-btn admin-btn-primary admin-btn-sm"

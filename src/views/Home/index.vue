@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { IPersonConfig, IPrizeConfig } from '@/types/storeType'
 import { storeToRefs } from 'pinia'
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
@@ -35,8 +35,9 @@ const confirmDialog = ref<InstanceType<typeof ConfirmDialog>>()
 const canOperate = ref(true)
 const session = useDrawSession(() => warn('drawDataChanged'))
 const { committedRound } = session
-const wall = useCardWall(handleWinnerCardClick)
-const { containerRef, cardCount } = wall
+const containerRef = useTemplateRef<HTMLElement>('containerRef')
+const wall = useCardWall(containerRef, handleWinnerCardClick)
+const { cardCount } = wall
 let disposed = false
 let releaseDrawLock: (() => void) | null = null
 let acquiringDrawLock = false

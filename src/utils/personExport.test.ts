@@ -12,14 +12,14 @@ describe('participant workbook export', () => {
       department: 'department-name',
       identity: 'identity',
       avatar: '',
-      isWin: true,
       x: 1,
       y: 1,
       createTime: '',
       updateTime: '',
-      prizeName: ['prizeName "name"', 'uid prizeTime'],
-      prizeId: ['001', '002'],
-      prizeTime: ['2026-10-03 10:00:00', '2026-10-03 10:01:00'],
+      wins: [
+        { prizeId: '001', prizeName: 'prizeName "name"', time: '2026-10-03 10:00:00' },
+        { prizeId: '002', prizeName: 'uid prizeTime', time: '2026-10-03 10:01:00' },
+      ],
       custom_name: 'name uid',
     }
     const before = JSON.stringify(person)
@@ -46,8 +46,8 @@ describe('participant workbook export', () => {
       部门: person.department,
       职位: person.identity,
       是否中奖: '是',
-      奖项名称: person.prizeName.join(','),
-      中奖时间: person.prizeTime.join(','),
+      奖项名称: 'prizeName "name",uid prizeTime',
+      中奖时间: '2026-10-03 10:00:00,2026-10-03 10:01:00',
       custom_name: person.custom_name,
     })
     expect(JSON.stringify(person)).toBe(before)
@@ -61,14 +61,11 @@ describe('participant workbook export', () => {
       department: '-2+3',
       identity: '@SUM(A1)',
       avatar: '',
-      isWin: false,
       x: 1,
       y: 1,
       createTime: '',
       updateTime: '',
-      prizeName: [],
-      prizeId: [],
-      prizeTime: [],
+      wins: [],
     }
     const rows = buildPersonExportRows([person], key => key)
     expect(rows[0]).toMatchObject({

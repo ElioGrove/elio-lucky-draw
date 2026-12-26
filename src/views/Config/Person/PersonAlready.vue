@@ -44,7 +44,7 @@ const selectedPrizeFilter = ref('')
 const wonPrizeNames = computed(() => {
   const names = new Set<string>()
   for (const person of alreadyPersonList.value) {
-    for (const prizeName of person.prizeName) {
+    for (const { prizeName } of person.wins) {
       if (prizeName)
         names.add(prizeName)
     }
@@ -55,11 +55,11 @@ const wonPrizeNames = computed(() => {
 const filteredWinners = computed(() => {
   const keyword = searchQuery.value.trim().toLowerCase()
   return alreadyPersonList.value.filter((person) => {
-    if (selectedPrizeFilter.value && !person.prizeName.includes(selectedPrizeFilter.value))
+    if (selectedPrizeFilter.value && !person.wins.some(win => win.prizeName === selectedPrizeFilter.value))
       return false
     if (!keyword)
       return true
-    return [person.uid, person.name, person.department, person.identity, ...person.prizeName]
+    return [person.uid, person.name, person.department, person.identity, ...person.wins.map(win => win.prizeName)]
       .some(field => String(field ?? '').toLowerCase().includes(keyword))
   })
 })
@@ -72,7 +72,7 @@ function clearFilters() {
 }
 
 function handleMoveNotPerson(row: IPersonConfig) {
-  if (row.prizeId.length > 1) {
+  if (row.wins.length > 1) {
     revokingPerson.value = row
     revokeDialog.value?.showModal()
     return
@@ -86,7 +86,7 @@ function handleMoveNotPerson(row: IPersonConfig) {
 
 function revoke(person: IPersonConfig, prizeId?: string) {
   return editWinners(
-    () => alreadyPersonList.value.includes(person) && (prizeId === undefined || person.prizeId.includes(prizeId)),
+    () => alreadyPersonList.value.includes(person) && (prizeId === undefined || person.wins.some(win => win.prizeId === prizeId)),
     () => {
       if (prizeId === undefined)
         personConfig.moveAlreadyToNot(person)
@@ -149,14 +149,14 @@ const tableColumnsList = computed(() => [
     label: t('data.prizeName'),
     props: 'prizeName',
     formatValue(row: IPersonConfig) {
-      return row.prizeName.join('、')
+      return row.wins.map(win => win.prizeName).join('、')
     },
   },
   {
     label: t('data.prizeTime'),
     props: 'prizeTime',
     formatValue(row: IPersonConfig) {
-      return row.prizeTime.join('、')
+      return row.wins.map(win => win.time).join('、')
     },
   },
   {
@@ -291,19 +291,19 @@ const tableColumnsList = computed(() => [
         </p>
         <div class="mt-4 flex flex-col gap-2">
           <div
-            v-for="(pid, idx) in revokingPerson.prizeId"
-            :key="`${pid}-${idx}`"
+            v-for="win in revokingPerson.wins"
+            :key="win.prizeId"
             class="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2"
           >
             <div class="min-w-0">
               <div class="truncate text-sm font-medium text-zinc-900">
-                {{ revokingPerson.prizeName[idx] || pid }}
+                {{ win.prizeName || win.prizeId }}
               </div>
               <div class="text-xs text-zinc-500 tabular-nums">
-                {{ revokingPerson.prizeTime[idx] || '' }}
+                {{ win.time }}
               </div>
             </div>
-            <button type="button" class="admin-btn admin-btn-danger admin-btn-sm shrink-0" @click="confirmRevoke(pid)">
+            <button type="button" class="admin-btn admin-btn-danger admin-btn-sm shrink-0" @click="confirmRevoke(win.prizeId)">
               {{ t('button.revokeSinglePrize') }}
             </button>
           </div>

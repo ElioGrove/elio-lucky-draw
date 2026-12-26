@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import useStore from '@/store'
-import { createBackupWithFallback, createBestEffortBackup, restoreBackup, validateBackup } from './backup'
+import { BackupSizeError, createBackup, createBackupWithFallback, createBestEffortBackup, restoreBackup, validateBackup } from './backup'
 import { getRecoveryData, safeConfigStorage } from './persistence'
 
 const db = vi.hoisted(() => new Map<string, Map<string, unknown>>())
@@ -10,6 +10,13 @@ vi.mock('localforage', () => ({ default: { createInstance: ({ name }: { name: st
   if (!db.has(name))
     db.set(name, new Map())
   return {
+    iterate: async (visit: (value: unknown, key: string) => unknown) => {
+      for (const [key, value] of db.get(name)!) {
+        const result = visit(value, key)
+        if (result !== undefined)
+          return result
+      }
+    },
     keys: async () => [...db.get(name)!.keys()],
     getItem: async (key: string) => db.get(name)!.get(key) ?? null,
     removeItem: async (key: string) => { db.get(name)!.delete(key) },
@@ -25,7 +32,7 @@ vi.mock('localforage', () => ({ default: { createInstance: ({ name }: { name: st
 
 function fixture() {
   const stores = useStore()
-  return JSON.parse(JSON.stringify({ format: 'luck-backup', version: 1, createdAt: '2026-10-03', global: { globalConfig: stores.globalConfig.globalConfig }, people: { personConfig: stores.personConfig.personConfig }, prizes: { prizeConfig: stores.prizeConfig.prizeConfig }, images: [], audio: [] }))
+  return JSON.parse(JSON.stringify({ format: 'luck-backup', version: 2, createdAt: '2026-10-03', global: { globalConfig: stores.globalConfig.globalConfig }, people: { personConfig: stores.personConfig.personConfig }, prizes: { prizeConfig: stores.prizeConfig.prizeConfig }, images: [], audio: [] }))
 }
 describe('backup restoration and damaged storage', () => {
   beforeEach(() => {
@@ -76,6 +83,84 @@ describe('backup restoration and damaged storage', () => {
       expect(() => validateBackup(backup)).toThrow()
     }
   })
+  it('migrates a v1 backup, preserving batched wins, custom columns and retired prizes', async () => {
+    const { personConfig } = useStore()
+    personConfig.setDefaultPersonList()
+    const old = fixture()
+    old.version = 1
+    const config = old.prizes.prizeConfig
+    const prize = config.prizeList[0]
+    prize.id = 5
+    prize.isUsedCount = 1
+    prize.separateCount.countList = [{ id: 'batch', count: 3, isUsedCount: 1 }]
+    config.currentPrize = { ...prize, name: 'Stale copy' }
+    delete config.currentPrizeId
+    const [person] = old.people.personConfig.allPersonList
+    delete person.wins
+    Object.assign(person, {
+      custom: '保留',
+      isWin: true,
+      prizeId: ['5', 'old-temp'],
+      prizeName: ['原奖项', '现场奖'],
+      prizeTime: ['T1', 'T2'],
+    })
+    old.people.personConfig.allPersonList = [person]
+    const normalized = validateBackup(old)
+    expect(normalized.prizes.prizeConfig.currentPrizeId).toBe('5')
+    expect(normalized.prizes.prizeConfig).not.toHaveProperty('currentPrize')
+    const winner = normalized.people.personConfig.allPersonList[0]
+    expect(winner).toMatchObject({
+      custom: '保留',
+      wins: [{ prizeId: '5', prizeName: '原奖项', time: 'T1' }, { prizeId: 'old-temp', prizeName: '现场奖', time: 'T2' }],
+    })
+    expect(winner).not.toHaveProperty('prizeId')
+    await restoreBackup(normalized)
+    expect(db.get('personStore')!.get('personConfig')).toEqual(normalized.people)
+    for (const change of [{ isWin: false }, { prizeName: [] }, { prizeTime: ['T1'] }, { prizeId: [5, '5'] }]) {
+      old.people.personConfig.allPersonList = [{ ...person, ...change }]
+      expect(() => validateBackup(old)).toThrow()
+    }
+  })
+
+  it('rejects a duplicate win or unknown backup version', () => {
+    const stores = useStore()
+    stores.personConfig.setDefaultPersonList()
+    const event = fixture()
+    const win = { prizeId: 'past-temp', prizeName: 'Temporary', time: 'T' }
+    event.people.personConfig.allPersonList[0].wins = [win, win]
+    expect(() => validateBackup(event)).toThrow()
+    expect(() => validateBackup({ ...fixture(), version: 3 })).toThrow()
+  })
+
+  it('round-trips JSON with custom media keys and stops reading when the size limit is exceeded', async () => {
+    const event = fixture()
+    const images = db.get('imgStore')!
+    const audio = db.get('audioStore')!
+    const avatars = db.get('avatarStore')!
+    images.set('pic"\\1', 'data:image/png;base64,AA==')
+    audio.set('song', 'data:audio/mp3;base64,AA==')
+    avatars.set('示例', 'data:image/png;base64,AA==')
+    const blob = await createBackup(event.global, event.people, event.prizes)
+    const reader = new FileReader()
+    const text = await new Promise<string>((resolve, reject) => {
+      reader.onload = () => resolve(String(reader.result))
+      reader.onerror = () => reject(reader.error)
+      reader.readAsText(blob)
+    })
+    const saved = validateBackup(JSON.parse(text))
+    expect(saved.version).toBe(2)
+    expect(saved.images).toEqual([...images])
+    expect(saved.audio).toEqual([...audio])
+    expect(saved.avatars).toEqual([...avatars])
+
+    // Reuse one immutable string. The cursor should stop before serializing 200 MiB.
+    const image = `data:image/png;base64,${'A'.repeat(1024 * 1024)}`
+    for (let i = 0; i < 201; i++)
+      images.set(String(i), image)
+    audio.set('unreachable', false)
+    await expect(createBackup(event.global, event.people, event.prizes)).rejects.toBeInstanceOf(BackupSizeError)
+  })
+
   it('reconciles active prize counters without rejecting retired temporary prize history', () => {
     const { personConfig, prizeConfig } = useStore()
     personConfig.setDefaultPersonList()

@@ -11,7 +11,7 @@ import useStore from '@/store'
 import { createDefaultGlobalConfig } from '@/store/globalConfig'
 import { createDefaultPrizeConfig } from '@/store/prizeConfig'
 import { themeChange } from '@/utils'
-import { createBackupWithFallback, downloadBlob, restoreBackup, validateBackup } from '@/utils/backup'
+import { backupVersion, createBackupWithFallback, downloadBlob, restoreBackup, validateBackup } from '@/utils/backup'
 import { isHex, isRgbOrRgba, rgba } from '@/utils/color'
 import { formatMediaName } from '@/utils/mediaStore'
 import { isIntegerInRange, numericLimits } from '@/utils/validation'
@@ -106,7 +106,7 @@ function resetPattern() {
 }
 
 async function executeResetAll() {
-  await restoreBackup(validateBackup({ format: 'luck-backup', version: 1, createdAt: new Date().toISOString(), global: createDefaultGlobalConfig(), people: { personConfig: { allPersonList: [] } }, prizes: { prizeConfig: createDefaultPrizeConfig() }, images: [], audio: [] }))
+  await restoreBackup(validateBackup({ format: 'luck-backup', version: backupVersion, createdAt: new Date().toISOString(), global: createDefaultGlobalConfig(), people: { personConfig: { allPersonList: [] } }, prizes: { prizeConfig: createDefaultPrizeConfig() }, images: [], audio: [] }))
   window.location.reload()
 }
 

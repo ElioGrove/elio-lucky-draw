@@ -16,9 +16,7 @@ export function clonePlainPersonList(list: readonly IPersonConfig[]): IPersonCon
     const raw = toRaw(item)
     return {
       ...raw,
-      prizeName: [...raw.prizeName],
-      prizeId: [...raw.prizeId],
-      prizeTime: [...raw.prizeTime],
+      wins: raw.wins.map(win => ({ ...win })),
     }
   })
 }
@@ -41,7 +39,7 @@ export async function loadPersonConfig(): Promise<{ allPersonList: IPersonConfig
     if (stored !== null && stored !== undefined) {
       try {
         const parsed = parseConfig('personConfig', stored)
-        return { allPersonList: parsed.personConfig.allPersonList as IPersonConfig[] }
+        return { allPersonList: parsed.personConfig.allPersonList }
       }
       catch {
         preserveDamagedPersonData(stored)
@@ -65,7 +63,7 @@ export async function loadPersonConfig(): Promise<{ allPersonList: IPersonConfig
 
   try {
     const parsed = parseConfig('personConfig', JSON.parse(legacyRaw))
-    const allPersonList = parsed.personConfig.allPersonList as IPersonConfig[]
+    const allPersonList = parsed.personConfig.allPersonList
     // Migrate seamlessly from localStorage to IndexedDB and free localStorage quota.
     try {
       await personDbStore.setItem(PERSON_STORAGE_KEY, {

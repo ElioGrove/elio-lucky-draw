@@ -28,21 +28,21 @@ export const usePersonConfig = defineStore('person', {
     },
     // 获取未获此奖的人员名单
     getNotThisPrizePersonList(state) {
-      const currentPrize = usePrizeConfig().prizeConfig.currentPrize
+      const currentPrize = usePrizeConfig().getCurrentPrize
       return state.personConfig.allPersonList.filter((item: IPersonConfig) => {
-        return !item.prizeId.includes(String(currentPrize.id))
+        return !item.wins.some(win => win.prizeId === currentPrize.id)
       })
     },
     // 获取已中奖人员名单（单一事实来源）
     getAlreadyPersonList(state) {
       return state.personConfig.allPersonList.filter((item: IPersonConfig) => {
-        return item.isWin === true
+        return item.wins.length > 0
       })
     },
     // 获取未中奖人员名单
     getNotPersonList(state) {
       return state.personConfig.allPersonList.filter((item: IPersonConfig) => {
-        return item.isWin === false
+        return !item.wins.length
       })
     },
   },
@@ -103,11 +103,8 @@ export const usePersonConfig = defineStore('person', {
       let changed = false
       for (const person of personList) {
         const item = this.peopleById.get(person.id)
-        if (item && !item.prizeId.includes(String(prize.id))) {
-          item.isWin = true
-          item.prizeName.push(prize.name)
-          item.prizeTime.push(prizeTime)
-          item.prizeId.push(String(prize.id))
+        if (item && !item.wins.some(win => win.prizeId === prize.id)) {
+          item.wins.push({ prizeId: prize.id, prizeName: prize.name, time: prizeTime })
           changed = true
         }
       }
@@ -120,69 +117,58 @@ export const usePersonConfig = defineStore('person', {
         return
       }
       const stored = this.peopleById.get(person.id)
-      if (!stored?.isWin)
+      if (!stored?.wins.length)
         return
-      const prizeIds = [...stored.prizeId]
-      const prizeNames = [...stored.prizeName]
-      stored.isWin = false
-      stored.prizeName = []
-      stored.prizeTime = []
-      stored.prizeId = []
+      const prizeIds = stored.wins.map(win => win.prizeId)
+      const prizeNames = stored.wins.map(win => win.prizeName)
+      stored.wins = []
       this.rosterRevision++
       const prizeStore = usePrizeConfig()
       prizeStore.rollbackPrizeWins(prizeIds)
-      if (prizeIds.length > 0) {
-        prizeStore.addAuditLog({
-          action: prizeIds.length === 1 ? 'revoke_winner' : 'revoke_all',
-          prizeId: prizeIds.join(','),
-          prizeName: prizeNames.filter(Boolean).join('、') || prizeIds.join(','),
-          winners: [{ uid: stored.uid, name: stored.name }],
-        })
-      }
+      prizeStore.addAuditLog({
+        action: prizeIds.length === 1 ? 'revoke_winner' : 'revoke_all',
+        prizeId: prizeIds.join(','),
+        prizeName: prizeNames.filter(Boolean).join('、') || prizeIds.join(','),
+        winners: [{ uid: stored.uid, name: stored.name }],
+      })
     },
     // 仅撤回某位中奖人在单个奖项上的记录并回滚对应奖项进度
-    moveSinglePrizeToNot(person: IPersonConfig, prizeId: number | string) {
+    moveSinglePrizeToNot(person: IPersonConfig, prizeId: string) {
       if (person.id === undefined || person.id == null) {
         return
       }
       const stored = this.peopleById.get(person.id)
       if (!stored)
         return
-      const targetPrizeId = String(prizeId)
-      const idx = stored.prizeId.lastIndexOf(targetPrizeId)
       const prizeStore = usePrizeConfig()
-      const prizeName = (idx !== -1 ? stored.prizeName[idx] : undefined)
+      const prizeName = stored.wins.find(win => win.prizeId === prizeId)?.prizeName
         || prizeStore.findPrizeById(prizeId)?.name
-        || targetPrizeId
+        || prizeId
       const removed = this.revokePrizeWin([person.id], prizeId)
       if (removed > 0) {
         prizeStore.rollbackPrizeWins([prizeId])
         prizeStore.addAuditLog({
           action: 'revoke_winner',
-          prizeId: targetPrizeId,
+          prizeId,
           prizeName,
           winners: [{ uid: stored.uid, name: stored.name }],
         })
       }
     },
     // 仅撤销指定人员在指定奖项上的最近一次中奖记录（保留该人员在其他奖项上的记录）
-    revokePrizeWin(personIds: number[], prizeId: number | string): number {
+    revokePrizeWin(personIds: number[], prizeId: string): number {
       if (personIds.length <= 0) {
         return 0
       }
-      const targetPrizeId = String(prizeId)
       let removedCount = 0
       for (const id of new Set(personIds)) {
         const stored = this.peopleById.get(id)
         if (!stored)
           continue
-        const idx = stored.prizeId.lastIndexOf(targetPrizeId)
+        const idx = stored.wins.findIndex(win => win.prizeId === prizeId)
         if (idx === -1)
           continue
-        stored.prizeId.splice(idx, 1)
-        stored.prizeName.splice(idx, 1)
-        stored.prizeTime.splice(idx, 1)
-        stored.isWin = stored.prizeId.length > 0
+        stored.wins.splice(idx, 1)
         removedCount++
       }
       if (removedCount)
@@ -190,39 +176,23 @@ export const usePersonConfig = defineStore('person', {
       return removedCount
     },
     // 清除指定奖项在全体人员上的中奖记录（用于重置/删除奖项时保持数据一致）
-    clearPrizeWins(prizeId: number | string): number {
-      const targetPrizeId = String(prizeId)
+    clearPrizeWins(prizeId: string): number {
       let affected = 0
       for (const stored of this.personConfig.allPersonList) {
-        if (!stored.prizeId.includes(targetPrizeId))
-          continue
-        const nextIds: string[] = []
-        const nextNames: string[] = []
-        const nextTimes: string[] = []
-        for (let i = 0; i < stored.prizeId.length; i++) {
-          if (stored.prizeId[i] !== targetPrizeId) {
-            nextIds.push(stored.prizeId[i])
-            if (i < stored.prizeName.length)
-              nextNames.push(stored.prizeName[i])
-            if (i < stored.prizeTime.length)
-              nextTimes.push(stored.prizeTime[i])
-          }
+        const index = stored.wins.findIndex(win => win.prizeId === prizeId)
+        if (index !== -1) {
+          stored.wins.splice(index, 1)
+          affected++
         }
-        stored.prizeId = nextIds
-        stored.prizeName = nextNames
-        stored.prizeTime = nextTimes
-        stored.isWin = nextIds.length > 0
-        affected++
       }
       if (affected)
         this.rosterRevision++
       return affected
     },
-    countWinnersForPrize(prizeId: number | string): number {
-      const targetPrizeId = String(prizeId)
+    countWinnersForPrize(prizeId: string): number {
       let count = 0
       for (const stored of this.personConfig.allPersonList) {
-        if (stored.prizeId.includes(targetPrizeId))
+        if (stored.wins.some(win => win.prizeId === prizeId))
           count++
       }
       return count
@@ -233,9 +203,9 @@ export const usePersonConfig = defineStore('person', {
         const stored = this.peopleById.get(person.id)
         if (!stored)
           return
-        const prizeIds = [...stored.prizeId]
-        const prizeNames = [...stored.prizeName]
-        const wasWinner = stored.isWin && prizeIds.length > 0
+        const prizeIds = stored.wins.map(win => win.prizeId)
+        const prizeNames = stored.wins.map(win => win.prizeName)
+        const wasWinner = prizeIds.length > 0
         this.personConfig.allPersonList = this.personConfig.allPersonList.filter((item: IPersonConfig) => item.id !== person.id)
         this.rosterRevision++
         const prizeStore = usePrizeConfig()
@@ -259,10 +229,7 @@ export const usePersonConfig = defineStore('person', {
     resetAlreadyPerson() {
       const winners = this.getAlreadyPersonList
       for (const item of winners) {
-        item.isWin = false
-        item.prizeName = []
-        item.prizeTime = []
-        item.prizeId = []
+        item.wins = []
       }
       if (winners.length)
         this.rosterRevision++

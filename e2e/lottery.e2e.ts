@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -32,6 +33,7 @@ async function draw(page: Page, count = 3) {
   await expect(page.locator('.btn-cancel')).toBeEnabled()
   const names = page.locator('.lucky-element-card .card-name')
   await expect(names).toHaveCount(count)
+  await expect(names.first()).toHaveCSS('position', 'absolute')
   const winners = await names.allTextContents()
   expect(new Set(winners).size).toBe(count)
   return winners
@@ -50,6 +52,8 @@ for (const offline of [false, true]) {
       await context.setOffline(true)
     await importRoster(page, offline)
     const winners = await draw(page)
+    if (offline)
+      await expect(page.locator('script[type=module], script[src^=http], link[crossorigin]')).toHaveCount(0)
     await page.reload()
     await expect(page.locator('.btn-enter')).toBeVisible()
     await page.goto(offline ? `${offlineUrl}#/config/person/already` : '/config/person/already')
@@ -108,7 +112,7 @@ test('backup restores winners and colors after the roster is cleared', async ({ 
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: '导出完整备份' }).click()
   const buffer = await readFile(await (await download).path())
-  expect(JSON.parse(buffer.toString()).version).toBe(1)
+  expect(JSON.parse(buffer.toString()).version).toBe(2)
   await page.goto('/config/person/all')
   await page.getByRole('button', { name: '删除全部' }).click()
   await page.locator('dialog[open] .admin-btn-danger-solid').click()
@@ -120,4 +124,54 @@ test('backup restores winners and colors after the roster is cleared', async ({ 
   await expect(color).toHaveValue('#123456')
   await page.goto('/config/person/already')
   await verifyWinners(page, winners)
+})
+
+test('restores v1 history, draws only remaining slots and re-exports a single v2 history', async ({ page }) => {
+  await page.goto('/config/global/face')
+  const exportEvent = async () => {
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: '导出完整备份' }).click()
+    return JSON.parse(await readFile(await (await download).path(), 'utf8'))
+  }
+  const legacy = await exportEvent()
+  legacy.version = 1
+  const prizes = legacy.prizes.prizeConfig
+  const first = prizes.prizeList[0]
+  first.id = 7
+  first.isUsedCount = 1
+  prizes.currentPrize = { ...first, name: 'Stale copy' }
+  delete prizes.currentPrizeId
+  const previous = roster[0].姓名
+  legacy.people.personConfig.allPersonList = roster.map(({ 编号, 姓名 }, index) => ({
+    id: index,
+    uid: 编号,
+    name: 姓名,
+    department: '',
+    identity: '',
+    avatar: '',
+    createTime: '',
+    updateTime: '',
+    isWin: index === 0,
+    prizeId: index ? [] : ['7'],
+    prizeName: index ? [] : ['原名称'],
+    prizeTime: index ? [] : ['T1'],
+  }))
+  await page.locator('#backup-import').setInputFiles({
+    name: 'legacy.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(legacy)),
+  })
+  await Promise.all([page.waitForEvent('load'), page.locator('dialog[open] .admin-btn-primary').click()])
+  const additional = await draw(page, 2)
+  expect(additional).not.toContain(previous)
+  await page.goto('/config/person/already')
+  await verifyWinners(page, [previous, ...additional])
+  await page.goto('/config/global/face')
+  const saved = await exportEvent()
+  expect(saved.version).toBe(2)
+  expect(saved.prizes.prizeConfig).not.toHaveProperty('currentPrize')
+  expect(saved.prizes.prizeConfig.prizeList[0]).toMatchObject({ id: '7', isUsedCount: 3, name: first.name })
+  const person = saved.people.personConfig.allPersonList[0]
+  expect(person.wins).toEqual([{ prizeId: '7', prizeName: '原名称', time: 'T1' }])
+  expect(person).not.toHaveProperty('isWin')
 })

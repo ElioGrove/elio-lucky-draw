@@ -1,3 +1,9 @@
+export interface PrizeWin {
+  prizeId: string
+  prizeName: string
+  time: string
+}
+
 export interface IPersonConfig {
   id: number
   uid: string
@@ -5,14 +11,11 @@ export interface IPersonConfig {
   department: string
   identity: string
   avatar: string
-  isWin: boolean
   x: number
   y: number
   createTime: string
   updateTime: string
-  prizeName: string[]
-  prizeId: string[]
-  prizeTime: string[]
+  wins: PrizeWin[]
 }
 export interface Separate {
   id: string
@@ -20,7 +23,7 @@ export interface Separate {
   isUsedCount: number
 }
 export interface IPrizeConfig {
-  id: number | string
+  id: string
   name: string
   sort: number
   isAll: boolean

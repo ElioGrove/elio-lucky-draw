@@ -250,7 +250,7 @@ async function delAll() {
     <ul v-else class="m-0 grid gap-4 p-0">
       <li
         v-for="(item, index) in prizeList" :key="item.id" class="config-section transition-colors"
-        :class="String(currentPrize.id) === String(item.id) ? '!border-zinc-900' : ''"
+        :class="currentPrize.id === item.id ? '!border-zinc-900' : ''"
       >
         <header class="config-section-header">
           <div class="flex min-w-0 items-center gap-2.5">
@@ -276,7 +276,7 @@ async function delAll() {
             </div>
             <span class="text-xs font-medium text-zinc-400 tabular-nums">#{{ index + 1 }}</span>
             <strong class="truncate text-[15px] font-semibold text-zinc-900">{{ item.name || t('data.prizeName') }}</strong>
-            <span v-if="String(currentPrize.id) === String(item.id)" class="rounded bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-white whitespace-nowrap">
+            <span v-if="currentPrize.id === item.id" class="rounded bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-white whitespace-nowrap">
               {{ t('admin.current') }}
             </span>
             <span v-else-if="item.isUsed" class="rounded bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 whitespace-nowrap">

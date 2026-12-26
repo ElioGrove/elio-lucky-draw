@@ -1,12 +1,11 @@
 // pinia
 import { createPinia } from 'pinia'
-// pinia持久化
-import piniaPluginPersist from 'pinia-plugin-persist'
 import { createApp } from 'vue'
 import svgIcon from '@/components/SvgIcon/index.vue'
 import i18n from '@/locales/i18n'
 // 路由
 import router from '@/router'
+import { persistEventSettings } from '@/store/eventSettings'
 import { persistRoster, usePersonConfig } from '@/store/personConfig'
 import App from './App.vue'
 import './style.css'
@@ -15,7 +14,6 @@ import './style/style.scss'
 async function bootstrap() {
   const app = createApp(App)
   const pinia = createPinia()
-  pinia.use(piniaPluginPersist)
 
   app.component('svg-icon', svgIcon)
   app.use(router).use(pinia).use(i18n)
@@ -24,6 +22,7 @@ async function bootstrap() {
   const personStore = usePersonConfig(pinia)
   await personStore.hydrateFromStorage()
   persistRoster(personStore)
+  persistEventSettings(pinia)
 
   app.mount('#app')
 }

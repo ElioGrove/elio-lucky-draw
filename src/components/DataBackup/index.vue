@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ConfirmDialog from '@/components/ConfirmDialog/index.vue'
 import useStore from '@/store'
-import { createBackup, createBackupWithFallback, downloadBlob, maxBackupSize, restoreBackup, validateBackup } from '@/utils/backup'
+import { BackupSizeError, createBackup, createBackupWithFallback, downloadBlob, maxBackupSize, restoreBackup, validateBackup } from '@/utils/backup'
 import { getRecoveryData, persistenceIssue } from '@/utils/persistence'
 
 const { t } = useI18n()
@@ -19,7 +19,7 @@ async function exportBackup() {
     const blob = await createBackup({ globalConfig: stores.globalConfig.globalConfig }, { personConfig: stores.personConfig.personConfig }, { prizeConfig: stores.prizeConfig.prizeConfig })
     downloadBlob(blob, `luck-backup-${new Date().toISOString().slice(0, 10)}.json`)
   }
-  catch { error.value = t('error.backupFailed') }
+  catch (cause) { error.value = t(cause instanceof BackupSizeError ? 'error.backupTooLarge' : 'error.backupFailed') }
   finally { busy.value = false }
 }
 

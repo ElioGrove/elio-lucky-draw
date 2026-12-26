@@ -1,3 +1,4 @@
+import type { TemplateRef } from 'vue'
 import type { IPersonConfig } from '@/types/storeType'
 import { Easing, Group, Tween } from '@tweenjs/tween.js'
 import { Object3D, PerspectiveCamera, Scene, Vector3 } from 'three'
@@ -14,12 +15,11 @@ import { avatarDbStore } from '@/utils/mediaStore'
 import { applyCardStyle, createCard, updateCardContent, winnerPosition } from './cardElement'
 import { useConfetti } from './useConfetti'
 
-export function useCardWall(onWinnerClick: (slot: number) => void) {
+export function useCardWall(containerRef: TemplateRef<HTMLElement>, onWinnerClick: (slot: number) => void) {
   const { t } = useI18n()
   const config = useGlobalConfig()
   const people = usePersonConfig()
   const { confettiFire, stopConfetti } = useConfetti()
-  const containerRef = ref<HTMLElement>()
   const cardCount = ref(0)
   const scene = new Scene()
   const camera = new PerspectiveCamera(40, 1, 1, 10000)
@@ -322,5 +322,5 @@ export function useCardWall(onWinnerClick: (slot: number) => void) {
     renderer.domElement.remove()
   })
 
-  return { containerRef, cardCount, prepare, rollBall, reserve, reveal, updateWinner }
+  return { cardCount, prepare, rollBall, reserve, reveal, updateWinner }
 }

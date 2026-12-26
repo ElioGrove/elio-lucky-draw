@@ -107,7 +107,7 @@ async function removeImage(item: IImage) {
       if (item.url === 'Storage')
         await imageDbStore.removeItem(item.id)
       globalConfig.removeImage(item.id)
-      for (const prize of [...prizeConfig.prizeConfig.prizeList, prizeConfig.prizeConfig.currentPrize, prizeConfig.prizeConfig.temporaryPrize]) {
+      for (const prize of [...prizeConfig.prizeConfig.prizeList, prizeConfig.prizeConfig.temporaryPrize]) {
         if (String(prize.picture.id) === String(item.id))
           prize.picture = { id: '', name: '', url: '' }
       }

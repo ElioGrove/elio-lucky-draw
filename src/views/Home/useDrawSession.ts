@@ -1,7 +1,7 @@
 import type { IPersonConfig, IPrizeConfig } from '@/types/storeType'
 import { shallowRef, watch } from 'vue'
 import { usePersonConfig } from '@/store/personConfig'
-import { usePrizeConfig } from '@/store/prizeConfig'
+import { resolvePrize, usePrizeConfig } from '@/store/prizeConfig'
 import { sampleWithoutReplacement } from '@/utils/random'
 import { getDrawCount } from '@/utils/validation'
 
@@ -28,7 +28,8 @@ export function useDrawSession(onInvalidated: () => void) {
     if (!committedRound.value)
       return
     if (list !== oldList || next.auditLog[0]?.id !== previous.auditLog[0]?.id
-      || JSON.stringify(next.currentPrize) !== JSON.stringify(previous.currentPrize)) {
+      || next.currentPrizeId !== previous.currentPrizeId
+      || JSON.stringify(resolvePrize(next)) !== JSON.stringify(resolvePrize(previous))) {
       committedRound.value = null
       onInvalidated()
     }
@@ -56,10 +57,10 @@ export function useDrawSession(onInvalidated: () => void) {
       return null
     const { prize, winners } = pending
     pending = null
-    const prizeId = String(prize.id)
+    const prizeId = prize.id
     if (prize !== prizes.getCurrentPrize || prize !== prizes.findPrizeById(prizeId)
       || winners.length > getDrawCount(prize, winners.length)
-      || winners.some(p => people.peopleById.get(p.id) !== p || (prize.isAll ? p.prizeId.includes(prizeId) : p.isWin))) {
+      || winners.some(p => people.peopleById.get(p.id) !== p || (prize.isAll ? p.wins.some(win => win.prizeId === prizeId) : p.wins.length > 0))) {
       return null
     }
 
@@ -73,7 +74,7 @@ export function useDrawSession(onInvalidated: () => void) {
     const prize = prizes.findPrizeById(round.prizeId)
     return committedRound.value === round && prize === prizes.getCurrentPrize
       && prize.isUsedCount === round.usedCount
-      && round.winners.every(p => people.peopleById.get(p.id) === p && p.prizeId.includes(round.prizeId))
+      && round.winners.every(p => people.peopleById.get(p.id) === p && p.wins.some(win => win.prizeId === round.prizeId))
   }
 
   function changeWinner(round: Round, index: number, expectReplacement: boolean) {

@@ -1,6 +1,7 @@
 import type { IPersonConfig } from '@/types/storeType'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { parseConfig } from '@/utils/configSchema'
 import { usePersonConfig } from './personConfig'
 import { usePrizeConfig } from './prizeConfig'
 
@@ -12,14 +13,11 @@ function createPerson(): IPersonConfig {
     department: 'Engineering',
     identity: 'Engineer',
     avatar: '',
-    isWin: false,
     x: 1,
     y: 1,
     createTime: '',
     updateTime: '',
-    prizeName: [],
-    prizeId: [],
-    prizeTime: [],
+    wins: [],
   }
 }
 
@@ -34,7 +32,7 @@ describe('draw state consistency', () => {
     prizeStore.deleteAllPrizeConfig()
 
     expect(prizeStore.prizeConfig.prizeList).toEqual([])
-    expect(prizeStore.prizeConfig.currentPrize.isShow).toBe(false)
+    expect(prizeStore.getCurrentPrize.isShow).toBe(false)
   })
 
   it('rolls back prize and batch counters when a winner is removed', () => {
@@ -51,8 +49,7 @@ describe('draw state consistency', () => {
 
     personStore.moveAlreadyToNot(person)
 
-    expect(person.isWin).toBe(false)
-    expect(person.prizeId).toEqual([])
+    expect(person.wins).toEqual([])
     expect(prize.isUsed).toBe(false)
     expect(prize.isUsedCount).toBe(0)
     expect(prize.separateCount.countList[0].isUsedCount).toBe(0)
@@ -64,9 +61,12 @@ describe('draw state consistency', () => {
     const prize = prizeStore.prizeConfig.prizeList[0]
     const person = createPerson()
 
-    prize.id = 101
-    prizeStore.setCurrentPrize(prize)
-    person.prizeId = ['101']
+    const saved = JSON.parse(JSON.stringify(prizeStore.$state))
+    saved.prizeConfig.prizeList[0].id = 101
+    saved.prizeConfig.currentPrizeId = 101
+    prizeStore.applyRemoteState(parseConfig('prizeConfig', saved).prizeConfig)
+    expect(prizeStore.getCurrentPrize.id).toBe('101')
+    person.wins = [{ prizeId: '101', prizeName: prize.name, time: '' }]
     personStore.addNotPersonList([person])
 
     expect(personStore.getNotThisPrizePersonList).toEqual([])
@@ -127,7 +127,7 @@ describe('draw state consistency', () => {
     expect(personStore.getAllPersonList.map(person => person.id)).toEqual([1, 2, 3, 4, 5])
     expect(personStore.getAllPersonList.map(person => [person.x, person.y])).toEqual([[1, 1], [2, 1], [1, 2], [2, 2], [1, 3]])
     expect(personStore.getAlreadyPersonList).toHaveLength(1)
-    expect(personStore.getAlreadyPersonList[0].prizeId).toEqual([String(prize.id)])
+    expect(personStore.getAlreadyPersonList[0].wins.map(win => win.prizeId)).toEqual([prize.id])
     expect(prize.isUsedCount).toBe(1)
     const withoutLayout = (value: string) => JSON.parse(value, (key, item) => key === 'x' || key === 'y' ? undefined : item)
     expect(withoutLayout(JSON.stringify(personStore.personConfig))).toEqual(withoutLayout(before))
@@ -143,7 +143,7 @@ describe('draw state consistency', () => {
     personStore.addAlreadyPersonList([person], prizeStore.prizeConfig.prizeList[1])
 
     expect(personStore.getAlreadyPersonList).toHaveLength(1)
-    expect(personStore.getAlreadyPersonList[0].prizeName).toHaveLength(2)
+    expect(personStore.getAlreadyPersonList[0].wins).toHaveLength(2)
   })
 
   it('revokes a single prize from a multi-prize winner without wiping their other prizes', () => {
@@ -161,8 +161,8 @@ describe('draw state consistency', () => {
 
     personStore.moveSinglePrizeToNot(person, prizeB.id)
 
-    expect(person.isWin).toBe(true)
-    expect(person.prizeId).toEqual([String(prizeA.id)])
+    expect(person.wins).toHaveLength(1)
+    expect(person.wins.map(win => win.prizeId)).toEqual([prizeA.id])
     expect(prizeA.isUsedCount).toBe(1)
     expect(prizeB.isUsedCount).toBe(0)
   })
@@ -180,12 +180,11 @@ describe('draw state consistency', () => {
     personStore.addAlreadyPersonList([person2], prizeB)
 
     prizeStore.deletePrizeConfig(prizeA.id)
-    expect(person1.isWin).toBe(false)
-    expect(person1.prizeId).toEqual([])
-    expect(person2.isWin).toBe(true)
+    expect(person1.wins).toEqual([])
+    expect(person2.wins).toHaveLength(1)
 
     prizeStore.resetDefault()
-    expect(person2.isWin).toBe(false)
+    expect(person2.wins).toHaveLength(0)
     expect(personStore.getAlreadyPersonList).toHaveLength(0)
   })
 
@@ -208,7 +207,7 @@ describe('draw state consistency', () => {
     // Revoke single prize from multi-winner -> revoke_winner
     personStore.moveSinglePrizeToNot(multiWinner, prizeB.id)
     expect(prizeStore.getAuditLog[0].action).toBe('revoke_winner')
-    expect(prizeStore.getAuditLog[0].prizeId).toBe(String(prizeB.id))
+    expect(prizeStore.getAuditLog[0].prizeId).toBe(prizeB.id)
 
     // Give prizeB back, then revoke all -> revoke_all
     prizeStore.commitRoundWin(prizeB.id, 1)

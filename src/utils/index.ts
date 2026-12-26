@@ -5,16 +5,20 @@ import { selectAvailableIndex } from './random'
 
 export function addOtherInfo(personList: Array<Record<string, unknown>>): IPersonConfig[] {
   const now = dayjs().format('YYYY-MM-DD HH:mm:ss')
-  return personList.map((person, index) => ({
+  return personList.map(({ isWin: _isWin, prizeId: _ids, prizeName: _names, prizeTime: _times, ...person }, index) => ({
     ...person,
+    uid: String(person.uid),
+    name: String(person.name),
+    department: String(person.department ?? ''),
+    identity: String(person.identity ?? ''),
+    avatar: '',
+    x: 1,
+    y: 1,
     id: index,
     createTime: now,
     updateTime: now,
-    prizeName: [] as string[],
-    prizeTime: [] as string[],
-    prizeId: [] as string[],
-    isWin: false,
-  }) as IPersonConfig)
+    wins: [],
+  }))
 }
 
 export function selectCard(cardIndexArr: number[], tableLength: number): number | null {

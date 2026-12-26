@@ -3,7 +3,6 @@ import { defineStore } from 'pinia'
 import { DEFAULT_TOP_TITLE } from '@/constants/app'
 import i18n, { browserLanguage, type Language } from '@/locales/i18n'
 import { resolveMusicUrl } from '@/utils/music'
-import { safeConfigStorage } from '@/utils/persistence'
 import { defaultImageList, defaultMusicList, defaultPatternList } from './data'
 
 function clone<T>(val: T): T {
@@ -283,16 +282,5 @@ export const useGlobalConfig = defineStore('global', {
       this.globalConfig = defaults.globalConfig
       this.currentMusic = defaults.currentMusic
     },
-  },
-  persist: {
-    enabled: true,
-    strategies: [
-      {
-        // 如果要存储在localStorage中
-        storage: safeConfigStorage,
-        key: 'globalConfig',
-        paths: ['globalConfig'],
-      },
-    ],
   },
 })

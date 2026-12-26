@@ -1,9 +1,9 @@
 import type { IDrawAuditEntry, IPrizeConfig } from '@/types/storeType'
 import dayjs from 'dayjs'
 import { defineStore } from 'pinia'
-import { safeConfigStorage } from '@/utils/persistence'
+import { auditLogLimit } from '@/utils/configSchema'
 import { isDrawablePrize } from '@/utils/validation'
-import { defaultCurrentPrize, defaultPrizeList, defaultTemporaryPrize } from './data'
+import { defaultPrizeList, defaultTemporaryPrize } from './data'
 import { usePersonConfig } from './personConfig'
 
 function clone<T>(val: T): T {
@@ -14,10 +14,19 @@ export function createDefaultPrizeConfig() {
   const prizeList = clone(defaultPrizeList)
   return {
     prizeList,
-    currentPrize: prizeList[0] ?? clone(defaultCurrentPrize),
+    currentPrizeId: prizeList.at(0)?.id ?? null,
     temporaryPrize: clone(defaultTemporaryPrize),
     auditLog: [] as IDrawAuditEntry[],
   }
+}
+
+export function resolvePrize(state: ReturnType<typeof createDefaultPrizeConfig>, id = state.currentPrizeId) {
+  if (id === null)
+    return undefined
+  const { temporaryPrize, prizeList } = state
+  return temporaryPrize.isShow && temporaryPrize.id === id
+    ? temporaryPrize
+    : prizeList.find(prize => prize.id === id)
 }
 
 export const usePrizeConfig = defineStore('prize', {
@@ -35,7 +44,7 @@ export const usePrizeConfig = defineStore('prize', {
     },
     // 获取当前奖项
     getCurrentPrize(state) {
-      return state.prizeConfig.currentPrize
+      return resolvePrize(state.prizeConfig) ?? clone(defaultTemporaryPrize)
     },
     // 获取临时的奖项
     getTemporaryPrize(state) {
@@ -49,13 +58,14 @@ export const usePrizeConfig = defineStore('prize', {
   actions: {
     // 添加奖项
     addPrizeConfig(prizeConfigItem: IPrizeConfig) {
-      this.prizeConfig.prizeList.push(prizeConfigItem)
+      if (prizeConfigItem.id && !this.findPrizeById(prizeConfigItem.id))
+        this.prizeConfig.prizeList.push(prizeConfigItem)
     },
     // 删除奖项（同步清理该奖项关联的人员中奖记录，防止孤儿 prizeId）
-    deletePrizeConfig(prizeConfigItemId: number | string) {
+    deletePrizeConfig(prizeConfigItemId: string) {
       usePersonConfig().clearPrizeWins(prizeConfigItemId)
-      this.prizeConfig.prizeList = this.prizeConfig.prizeList.filter(item => String(item.id) !== String(prizeConfigItemId))
-      if (String(this.prizeConfig.currentPrize.id) === String(prizeConfigItemId)) {
+      this.prizeConfig.prizeList = this.prizeConfig.prizeList.filter(item => item.id !== prizeConfigItemId)
+      if (this.prizeConfig.currentPrizeId === prizeConfigItemId) {
         this.selectNextAvailablePrize()
       }
     },
@@ -76,10 +86,11 @@ export const usePrizeConfig = defineStore('prize', {
     },
     // 设置当前奖项
     setCurrentPrize(prizeConfigItem: IPrizeConfig) {
-      this.prizeConfig.currentPrize = prizeConfigItem
+      if (this.findPrizeById(prizeConfigItem.id))
+        this.prizeConfig.currentPrizeId = prizeConfigItem.id
     },
     setNoCurrentPrize() {
-      this.prizeConfig.currentPrize = clone(defaultTemporaryPrize)
+      this.prizeConfig.currentPrizeId = null
     },
     selectNextAvailablePrize(preferTemporary = false) {
       if (preferTemporary && this.prizeConfig.temporaryPrize.isShow
@@ -97,12 +108,12 @@ export const usePrizeConfig = defineStore('prize', {
         this.setNoCurrentPrize()
       }
     },
-    rollbackPrizeWins(prizeIds: Array<number | string>) {
+    rollbackPrizeWins(prizeIds: string[]) {
       let reopenedPrize: IPrizeConfig | undefined
-      const uniquePrizeIds = new Set(prizeIds.map(String))
+      const uniquePrizeIds = new Set(prizeIds)
 
       for (const prizeId of uniquePrizeIds) {
-        const prize = [...this.prizeConfig.prizeList, this.prizeConfig.temporaryPrize].find(item => String(item.id) === prizeId)
+        const prize = this.findPrizeById(prizeId)
         if (!prize || prize.isUsedCount <= 0) {
           continue
         }
@@ -136,30 +147,22 @@ export const usePrizeConfig = defineStore('prize', {
         return
       }
 
+      if (!prizeItem.id || this.prizeConfig.prizeList.some(prize => prize.id === prizeItem.id))
+        return
+      if (this.prizeConfig.currentPrizeId === this.prizeConfig.temporaryPrize.id)
+        this.prizeConfig.currentPrizeId = prizeItem.id
       this.prizeConfig.temporaryPrize = prizeItem
     },
     // 重置临时奖项
     resetTemporaryPrize() {
-      this.prizeConfig.temporaryPrize = clone(defaultTemporaryPrize) as IPrizeConfig
+      if (this.prizeConfig.currentPrizeId === this.prizeConfig.temporaryPrize.id)
+        this.setNoCurrentPrize()
+      this.prizeConfig.temporaryPrize = clone(defaultTemporaryPrize)
     },
-    findPrizeById(prizeId: number | string): IPrizeConfig | undefined {
-      const targetId = String(prizeId)
-      if (this.prizeConfig.temporaryPrize.isShow && String(this.prizeConfig.temporaryPrize.id) === targetId) {
-        return this.prizeConfig.temporaryPrize
-      }
-      return this.prizeConfig.prizeList.find(item => String(item.id) === targetId)
+    findPrizeById(prizeId: string): IPrizeConfig | undefined {
+      return resolvePrize(this.prizeConfig, prizeId)
     },
-    relinkCurrentPrize() {
-      const currentId = String(this.prizeConfig.currentPrize?.id ?? '')
-      const linked = this.findPrizeById(currentId)
-      if (linked) {
-        this.prizeConfig.currentPrize = linked
-      }
-      else {
-        this.selectNextAvailablePrize(true)
-      }
-    },
-    commitRoundWin(prizeId: number | string, drawCount: number): { batchIndex: number, prize: IPrizeConfig | undefined } {
+    commitRoundWin(prizeId: string, drawCount: number): { batchIndex: number, prize: IPrizeConfig | undefined } {
       const prize = this.findPrizeById(prizeId)
       if (!prize || drawCount <= 0) {
         return { batchIndex: -1, prize }
@@ -180,10 +183,10 @@ export const usePrizeConfig = defineStore('prize', {
       }
       prize.isUsedCount = Math.min(prize.count, prize.isUsedCount + drawCount)
       prize.isUsed = prize.isUsedCount >= prize.count
-      this.prizeConfig.currentPrize = prize
+      this.setCurrentPrize(prize)
       return { batchIndex, prize }
     },
-    rollbackRoundWin(prizeId: number | string, drawCount: number, batchIndex = -1) {
+    rollbackRoundWin(prizeId: string, drawCount: number, batchIndex = -1) {
       const prize = this.findPrizeById(prizeId)
       if (!prize || drawCount <= 0) {
         return
@@ -226,19 +229,12 @@ export const usePrizeConfig = defineStore('prize', {
         id,
         time: dayjs().format('YYYY-MM-DD HH:mm:ss'),
       })
-      if (this.prizeConfig.auditLog.length > 10000) {
-        this.prizeConfig.auditLog.length = 10000
+      if (this.prizeConfig.auditLog.length > auditLogLimit) {
+        this.prizeConfig.auditLog.length = auditLogLimit
       }
     },
-    applyRemoteState(next: Partial<ReturnType<typeof createDefaultPrizeConfig>>) {
-      const fallback = createDefaultPrizeConfig()
-      this.prizeConfig = {
-        prizeList: next.prizeList ?? fallback.prizeList,
-        currentPrize: next.currentPrize ?? fallback.currentPrize,
-        temporaryPrize: next.temporaryPrize ?? fallback.temporaryPrize,
-        auditLog: Array.isArray(next.auditLog) ? next.auditLog : [],
-      }
-      this.relinkCurrentPrize()
+    applyRemoteState(next: ReturnType<typeof createDefaultPrizeConfig>) {
+      this.prizeConfig = next
     },
     // 重置所有配置（同步清空中奖记录以保持奖项进度与人员一致）
     resetDefault() {
@@ -271,15 +267,5 @@ export const usePrizeConfig = defineStore('prize', {
       this.selectNextAvailablePrize()
       this.resetTemporaryPrize()
     },
-  },
-  persist: {
-    enabled: true,
-    strategies: [
-      {
-        // 如果要存储在localStorage中
-        storage: safeConfigStorage,
-        key: 'prizeConfig',
-      },
-    ],
   },
 })

@@ -25,7 +25,10 @@ const unreadable = new Map<string, string>()
 // A Web Lock may be granted before the previous writer's storage event arrives.
 let syncedPrizes: string | null = null
 
-export function markPrizesSynced(raw: string) {
+// Advisory only. Browser quotas vary, and write failures still block draws.
+export const prizeStoragePressure = ref(false)
+export function markPrizesSynced(raw: string | null) {
+  prizeStoragePressure.value = (raw?.length ?? 0) >= 4_000_000
   syncedPrizes = raw
 }
 
@@ -42,23 +45,39 @@ function isConfigKey(key: string): key is ConfigKey {
   return (configKeys as readonly string[]).includes(key)
 }
 
+// Keep the original bytes for concurrency checks, even when validation migrates
+// the in-memory representation. Do not write back merely because a tab opened.
+export function readStoredConfig<K extends ConfigKey>(key: K) {
+  let raw: string | null = null
+  try {
+    raw = localStorage.getItem(key)
+    const config = raw === null ? null : parseConfig(key, JSON.parse(raw))
+    if (key === 'prizeConfig')
+      markPrizesSynced(raw)
+    return config
+  }
+  catch {
+    if (raw !== null)
+      unreadable.set(key, raw)
+    persistenceIssue.value = 'error.configRecovery'
+    return null
+  }
+}
+
 export const safeConfigStorage: Storage = {
   get length() { return localStorage.length },
   key: index => localStorage.key(index),
   clear: () => { throw new Error('Clearing all browser storage is not supported') },
   removeItem: key => localStorage.removeItem(key),
   getItem(key) {
-    let raw: string | null = null
+    if (isConfigKey(key)) {
+      const config = readStoredConfig(key)
+      return config === null ? null : JSON.stringify(config)
+    }
     try {
-      raw = localStorage.getItem(key)
-      if (!raw || !isConfigKey(key))
-        return raw
-      const valid = parseConfig(key, JSON.parse(raw))
-      return JSON.stringify(valid)
+      return localStorage.getItem(key)
     }
     catch {
-      if (raw)
-        unreadable.set(key, raw)
       persistenceIssue.value = 'error.configRecovery'
       return null
     }
@@ -69,7 +88,7 @@ export const safeConfigStorage: Storage = {
     }
     try {
       const raw = unreadable.get(key)
-      if (raw) {
+      if (raw !== undefined) {
         // Preserve the original bytes before writing defaults or user changes.
         localStorage.setItem(`${recoveryPrefix}${key}`, raw)
         unreadable.delete(key)

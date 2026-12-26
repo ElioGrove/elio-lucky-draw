@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => {
             // 仅在file模式下启用legacy插件
             ...(mode === 'file' ? [legacy({
                 additionalLegacyPolyfills: ['regenerator-runtime/runtime'],
-                modernPolyfills: false, // 禁用现代 polyfills 以减少内存占用
+                renderModernChunks: false, // file:// cannot fetch ES modules from an opaque origin.
             })] : []),
             // 仅在显式开启 ANALYZE 时启用 visualizer，避免分析报告被打包进生产产物
             ...(mode !== 'file' && process.env.ANALYZE === 'true' ? [
@@ -32,9 +32,14 @@ export default defineConfig(({ mode }) => {
             ] : []),
             // Offline file:// builds should not request remote analytics scripts.
             ...(mode === 'file' ? [{
-                name: 'strip-analytics-in-file-mode',
-                transformIndexHtml(html: string) {
-                    return html.replace(/\s*<script[^>]*umami\.thus\.chat[^>]*><\/script>/g, '')
+                name: 'offline-html',
+                transformIndexHtml: {
+                    order: 'post' as const,
+                    handler(html: string) {
+                        // The generated SystemJS entry and stylesheet are local files.
+                        return html.replace(/\s*<script[^>]*umami\.thus\.chat[^>]*><\/script>/g, '')
+                            .replace(/(<(?:script|link)\b[^>]*?)\s+crossorigin\b/g, '$1')
+                    },
                 },
             }] : []),
             // Trusted local icons only need a sprite, not an SVG/CSS compiler.
