@@ -11,7 +11,7 @@ import { useDrawGuard } from '@/hooks/useDrawGuard'
 import useStore from '@/store'
 import { DrawStatus, isDrawLocked } from '@/store/system'
 import { escapeHtml } from '@/utils/html'
-import { publicAssetUrl } from '@/utils/mediaStore'
+import { displayAssetUrl } from '@/utils/mediaStore'
 import { persistenceIssue } from '@/utils/persistence'
 import { flushPersonWrites } from '@/utils/personStorage'
 import { tryAcquireDrawLock } from '@/utils/tabSync'
@@ -22,7 +22,7 @@ import { useCardWall } from './useCardWall'
 import { useDrawSession } from './useDrawSession'
 
 const { t } = useI18n()
-const faviconUrl = publicAssetUrl('favicon.svg')
+const faviconUrl = displayAssetUrl('favicon.svg')
 const toast = useToast()
 const { editWinners, storageBlocksDraw, warn } = useDrawGuard()
 const router = useRouter()

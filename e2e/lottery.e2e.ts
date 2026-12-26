@@ -17,6 +17,9 @@ const test = base.extend({
     const unexpected: string[] = []
     context.on('weberror', error => unexpected.push(error.error().message))
     context.on('response', (response) => {
+      const headers = response.headers()
+      if (headers.nel && !/"max_age"\s*:\s*0\b/.test(headers.nel))
+        unexpected.push(`Active network reporting on ${new URL(response.url()).pathname}`)
       if (response.status() >= 400)
         unexpected.push(`${response.status()} ${new URL(response.url()).pathname}`)
     })
@@ -40,6 +43,7 @@ test('loads the home page and admin screens without external scripts or usage ev
   await page.goto('/')
   await expect(page.locator('.header-title')).toBeVisible()
   await expect(page.locator('script[data-website-id], script[data-cf-beacon]')).toHaveCount(0)
+  await expect(page.locator('script[src]')).toHaveCount(1)
   for (const path of ['prize', 'global/image', 'global/music', 'support', 'readme']) {
     await page.goto(`/config/${path}`)
     await expect(page.locator('main .config-page')).toBeVisible()

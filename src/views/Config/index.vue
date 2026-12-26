@@ -4,14 +4,14 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import useStore from '@/store'
-import { publicAssetUrl } from '@/utils/mediaStore'
+import { displayAssetUrl } from '@/utils/mediaStore'
 import { isDrawablePrize } from '@/utils/validation'
 import { configRoutesChildren } from '../../router'
 
 const router = useRouter()
 const route = useRoute()
 const { t } = useI18n()
-const faviconUrl = publicAssetUrl('favicon.svg')
+const faviconUrl = displayAssetUrl('favicon.svg')
 
 const personStore = useStore().personConfig
 const prizeStore = useStore().prizeConfig

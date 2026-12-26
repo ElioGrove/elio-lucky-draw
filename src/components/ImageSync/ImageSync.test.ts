@@ -5,6 +5,16 @@ import ImageSync from './index.vue'
 const getItem = vi.hoisted(() => vi.fn())
 vi.mock('localforage', () => ({ default: { createInstance: () => ({ getItem }) } }))
 describe('image changes', () => {
+  it('refreshes built-in image URLs from saved events without rewriting custom media', async () => {
+    const wrapper = mount(ImageSync, { props: { imgItem: { url: './images/image2.png' } } })
+    await flushPromises()
+    expect(wrapper.get('img').attributes('src')).toBe('/images/image2.png?v=2')
+    await wrapper.setProps({ imgItem: { url: '/images/custom.png' } })
+    await flushPromises()
+    expect(wrapper.get('img').attributes('src')).toBe('/images/custom.png')
+    wrapper.unmount()
+  })
+
   it('ignores an older storage lookup after the prize image changes', async () => {
     let resolveOld!: (value: string) => void
     getItem.mockReturnValueOnce(new Promise(resolve => resolveOld = resolve))

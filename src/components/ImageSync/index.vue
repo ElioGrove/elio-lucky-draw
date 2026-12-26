@@ -2,7 +2,7 @@
 import type { PropType } from 'vue'
 import type { IImage } from '@/types/storeType'
 import { onUnmounted, ref, watch } from 'vue'
-import { imageDbStore } from '@/utils/mediaStore'
+import { displayAssetUrl, imageDbStore } from '@/utils/mediaStore'
 
 const props = defineProps({
   imgItem: {
@@ -19,7 +19,7 @@ async function getImageStoreItem(item: Partial<Omit<IImage, 'id'>> & { id?: stri
     const key = String(item.id ?? '')
     return (await imageDbStore.getItem<string>(key)) ?? ''
   }
-  return item.url ?? ''
+  return displayAssetUrl(item.url ?? '')
 }
 
 watch(() => [props.imgItem.id, props.imgItem.url], async () => {

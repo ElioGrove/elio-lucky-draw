@@ -9,8 +9,6 @@ import { defineConfig } from 'vite'
 // https://vitejs.dev/config/
 
 export default defineConfig(({ mode }) => {
-    const chunkName = mode === 'prebuild' ? '[name]' : 'chunk'
-
     return {
         base: mode === 'file' ? './' : '/',
         plugins: [
@@ -85,9 +83,9 @@ export default defineConfig(({ mode }) => {
             sourcemap: false, // 这个生产环境一定要关闭，不然打包的产物会很大
             rollupOptions: {
                 output: {
-                    chunkFileNames: mode === 'file' ? 'js/[name]-[hash].js' : `js/${chunkName}-[hash].js`, // 引入文件名的名称
-                    entryFileNames: mode === 'file' ? 'js/[name]-[hash].js' : `js/${chunkName}-[hash].js`, // 包的入口文件名称
-                    assetFileNames: mode === 'file' ? '[ext]/[name]-[hash].[ext]' : `[ext]/${chunkName}-[hash].[ext]`, // 资源文件像 字体，图片等
+                    chunkFileNames: 'js/[name]-[hash].js',
+                    entryFileNames: 'js/[name]-[hash].js',
+                    assetFileNames: '[ext]/[name]-[hash].[ext]',
                     manualChunks: mode === 'file' ? undefined : function manualChunks(id) {
                         if (id.includes('/node_modules/xlsx/')) {
                             return 'xlsx'
