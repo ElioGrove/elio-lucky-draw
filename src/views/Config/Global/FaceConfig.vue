@@ -26,7 +26,7 @@ const prizeConfig = useStore().prizeConfig
 const {
   getTopTitle: topTitle,
   getTheme: localTheme,
-  getPatterColor: patternColor,
+  getPatternColor: patternColor,
   getPatternList: patternList,
   getCardColor: cardColor,
   getLuckyColor: luckyCardColor,

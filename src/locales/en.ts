@@ -354,6 +354,7 @@ export default {
     storageBlockedDraw: 'Local storage error or quota full. Drawing is paused—export a backup and free storage first.',
     remoteDrawInProgress: 'Another tab is currently running a draw. Wait until that round finishes before editing participants or prizes.',
     drawLockedByOtherTab: 'Another tab is currently running a draw. Wait for that tab to finish before starting a new round.',
+    drawDataChanged: 'The roster or prizes changed. This action was canceled. Check the latest winners before continuing.',
     configRecovery: 'Local configuration could not be read. Defaults are in use; the original damaged data is kept and can be exported under Backup and restore.',
     backupFailed: 'Backup failed. Check local storage and media files. The backup limit is 200 MB.',
     backupInvalid: 'Invalid, incomplete or oversized backup (200 MB maximum). Current data is unchanged.',

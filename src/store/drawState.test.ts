@@ -127,7 +127,6 @@ describe('draw state consistency', () => {
     expect(personStore.getAllPersonList.map(person => person.id)).toEqual([1, 2, 3, 4, 5])
     expect(personStore.getAllPersonList.map(person => [person.x, person.y])).toEqual([[1, 1], [2, 1], [1, 2], [2, 2], [1, 3]])
     expect(personStore.getAlreadyPersonList).toHaveLength(1)
-    expect(personStore.getAlreadyPersonDetail).toHaveLength(1)
     expect(personStore.getAlreadyPersonList[0].prizeId).toEqual([String(prize.id)])
     expect(prize.isUsedCount).toBe(1)
     const withoutLayout = (value: string) => JSON.parse(value, (key, item) => key === 'x' || key === 'y' ? undefined : item)
@@ -144,7 +143,6 @@ describe('draw state consistency', () => {
     personStore.addAlreadyPersonList([person], prizeStore.prizeConfig.prizeList[1])
 
     expect(personStore.getAlreadyPersonList).toHaveLength(1)
-    expect(personStore.getAlreadyPersonDetail).toHaveLength(1)
     expect(personStore.getAlreadyPersonList[0].prizeName).toHaveLength(2)
   })
 

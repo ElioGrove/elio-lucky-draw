@@ -11,7 +11,6 @@ import { getDefaultPersonList } from '@/store/data'
 import { addOtherInfo } from '@/utils'
 import { compressAvatarFile, getStoredAvatarKey, makeStoredAvatarRef, MAX_AVATAR_FILE_BYTES, stripFileExtension } from '@/utils/avatar'
 import { readFileBinary } from '@/utils/file'
-import { importPeople } from '@/utils/importWorker'
 import { avatarDbStore } from '@/utils/mediaStore'
 import { buildPersonExportRows } from '@/utils/personExport'
 import { importLimits } from '@/utils/personImport'
@@ -140,12 +139,13 @@ async function handleFileChange(e: Event) {
 
   importing.value = true
   try {
+    const { importPeople } = await import('@/utils/importWorker')
     const dataBinary = await readFileBinary(file)
     const mappedData = await importPeople(dataBinary)
     const allData = addOtherInfo(mappedData) as IPersonConfig[]
     const replace = async () => {
       await avatarDbStore.clear().catch(() => {})
-      personConfig.resetPerson()
+      personConfig.deleteAllPerson()
       personConfig.addNotPersonList(allData)
       personConfig.updatePersonLayout(globalConfig.getRowCount)
       prizeConfig.resetDrawProgress()

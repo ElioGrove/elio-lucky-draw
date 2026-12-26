@@ -6,10 +6,12 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import ConfirmDialog from '@/components/ConfirmDialog/index.vue'
 import DaisyuiTable from '@/components/DaisyuiTable/index.vue'
+import { useDrawGuard } from '@/hooks/useDrawGuard'
 import useStore from '@/store'
 import { buildPersonExportRows, sanitizeSpreadsheetCell } from '@/utils/personExport'
 
 const { t } = useI18n()
+const { editWinners } = useDrawGuard()
 const router = useRouter()
 const personConfig = useStore().personConfig
 const prizeConfig = useStore().prizeConfig
@@ -77,25 +79,28 @@ function handleMoveNotPerson(row: IPersonConfig) {
   }
   confirmDialog.value?.open(
     t('dialog.removeWinner', { name: row.name }),
-    () => personConfig.moveAlreadyToNot(row),
+    () => revoke(row),
     { title: t('data.removePerson'), confirmText: t('button.confirm'), variant: 'warning' },
   )
 }
 
-function revokeSinglePrize(prizeId: string) {
-  const person = revokingPerson.value
-  if (!person)
-    return
-  personConfig.moveSinglePrizeToNot(person, prizeId)
-  revokeDialog.value?.close()
-  revokingPerson.value = null
+function revoke(person: IPersonConfig, prizeId?: string) {
+  return editWinners(
+    () => alreadyPersonList.value.includes(person) && (prizeId === undefined || person.prizeId.includes(prizeId)),
+    () => {
+      if (prizeId === undefined)
+        personConfig.moveAlreadyToNot(person)
+      else
+        personConfig.moveSinglePrizeToNot(person, prizeId)
+    },
+  )
 }
 
-function revokeAllPrizes() {
+async function confirmRevoke(prizeId?: string) {
   const person = revokingPerson.value
   if (!person)
     return
-  personConfig.moveAlreadyToNot(person)
+  await revoke(person, prizeId)
   revokeDialog.value?.close()
   revokingPerson.value = null
 }
@@ -298,13 +303,13 @@ const tableColumnsList = computed(() => [
                 {{ revokingPerson.prizeTime[idx] || '' }}
               </div>
             </div>
-            <button type="button" class="admin-btn admin-btn-danger admin-btn-sm shrink-0" @click="revokeSinglePrize(pid)">
+            <button type="button" class="admin-btn admin-btn-danger admin-btn-sm shrink-0" @click="confirmRevoke(pid)">
               {{ t('button.revokeSinglePrize') }}
             </button>
           </div>
         </div>
         <div class="modal-action mt-6 flex items-center justify-between gap-2">
-          <button type="button" class="admin-btn admin-btn-danger-solid" @click="revokeAllPrizes">
+          <button type="button" class="admin-btn admin-btn-danger-solid" @click="confirmRevoke()">
             {{ t('button.revokeAllPrizes') }}
           </button>
           <button type="button" class="admin-btn admin-btn-secondary" @click="revokeDialog?.close()">

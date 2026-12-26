@@ -69,8 +69,8 @@ export default defineConfig(({ mode }) => {
             ...(mode === 'file' ? {} : {
                 terserOptions: {
                     compress: {
-                        // 生产环境时移除console
-                        drop_console: true,
+                        // Keep warnings and errors for on-site troubleshooting.
+                        pure_funcs: ['console.log', 'console.debug', 'console.info'],
                         drop_debugger: true,
                     },
                 },

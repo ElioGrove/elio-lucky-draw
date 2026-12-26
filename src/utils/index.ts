@@ -13,7 +13,6 @@ export function filterData(tableData: IPersonConfig[], localRowCount: number): I
     tableData[i].x = i % localRowCount + 1
     tableData[i].y = j
     tableData[i].id = i
-    // 是否中奖
   }
 
   return tableData
@@ -38,10 +37,6 @@ export function selectCard(cardIndexArr: number[], tableLength: number): number 
 }
 
 export function themeChange(theme: string) {
-  // 获取根html
-  const html = document.querySelectorAll('html')
-  if (html) {
-    html[0].setAttribute('data-theme', theme)
-    safeConfigStorage.setItem('theme', theme)
-  }
+  document.documentElement.setAttribute('data-theme', theme)
+  safeConfigStorage.setItem('theme', theme)
 }

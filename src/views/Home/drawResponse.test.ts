@@ -5,7 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import i18n from '@/locales/i18n'
 import useStore from '@/store'
+import { usePersonConfig } from '@/store/personConfig'
+import { usePrizeConfig } from '@/store/prizeConfig'
+import { avatarDbStore, personDbStore } from '@/utils/mediaStore'
 import { clearPersistenceIssue, persistenceIssue } from '@/utils/persistence'
+import { savePersonConfig } from '@/utils/personStorage'
+import { tryAcquireDrawLockSync } from '@/utils/tabSync'
 import Home from './index.vue'
 
 const celebration = vi.hoisted(() => Object.assign(vi.fn(), { reset: vi.fn() }))
@@ -55,6 +60,117 @@ describe('draw result responsiveness and safety', () => {
     expect(wrapper.find('.enStop').exists()).toBe(true)
     return { wrapper, stores }
   }
+
+  it('skips the avatar store when avatars are disabled', async () => {
+    const keys = vi.spyOn(avatarDbStore, 'keys').mockResolvedValue([])
+    const { wrapper } = await showResult()
+    try {
+      expect(keys).not.toHaveBeenCalled()
+    }
+    finally { wrapper.unmount() }
+  })
+
+  it.each(['void', 'redraw'])('rejects a stale %s confirmation after another tab replaces a winner', async (action) => {
+    const { wrapper, stores } = await showResult()
+    const { personConfig: people, prizeConfig: prizes } = stores
+    try {
+      if (action === 'void')
+        await wrapper.find('.btn-cancel').trigger('click')
+      else
+        await wrapper.find('.lucky-element-card').trigger('click')
+      const confirm = wrapper.get('dialog[open] .admin-btn-primary')
+
+      const other = createPinia()
+      const remotePeople = usePersonConfig(other)
+      const remotePrizes = usePrizeConfig(other)
+      remotePeople.applyRemoteState(JSON.parse(JSON.stringify(people.personConfig)))
+      remotePrizes.applyRemoteState(JSON.parse(JSON.stringify(prizes.prizeConfig)))
+      const prize = remotePrizes.getPrizeConfig[0]
+      const replacement = remotePeople.getNotPersonList[0]
+      remotePeople.moveSinglePrizeToNot(remotePeople.getAlreadyPersonList[0], prize.id)
+      remotePrizes.commitRoundWin(prize.id, 1)
+      remotePeople.addAlreadyPersonList([replacement], prize)
+      prizes.applyRemoteState(JSON.parse(JSON.stringify(remotePrizes.prizeConfig)))
+      people.applyRemoteState(JSON.parse(JSON.stringify(remotePeople.personConfig)))
+
+      await confirm.trigger('click')
+      await vi.advanceTimersByTimeAsync(800)
+      expect(people.countWinnersForPrize(prize.id)).toBe(3)
+      expect(prizes.getPrizeConfig[0].isUsedCount).toBe(3)
+      expect(people.getAlreadyPersonList.map(p => p.uid)).toEqual(remotePeople.getAlreadyPersonList.map(p => p.uid))
+      expect(prizes.getAuditLog).toHaveLength(1)
+      expect(toastOpen).toHaveBeenCalledWith(expect.objectContaining({ type: 'warning' }))
+    }
+    finally { wrapper.unmount() }
+  })
+
+  it('does not void a round while a different draw holds the lock', async () => {
+    const { wrapper, stores } = await showResult()
+    const release = tryAcquireDrawLockSync()
+    try {
+      expect(release).toBeTypeOf('function')
+      await wrapper.get('.btn-cancel').trigger('click')
+      await wrapper.get('dialog[open] .admin-btn-primary').trigger('click')
+      await vi.advanceTimersByTimeAsync(10)
+      expect(stores.personConfig.getAlreadyPersonList).toHaveLength(3)
+      expect(stores.prizeConfig.getAuditLog).toHaveLength(0)
+    }
+    finally {
+      release?.()
+      wrapper.unmount()
+    }
+  })
+
+  it('blocks a stale confirmation before the storage event is delivered', async () => {
+    const { wrapper, stores } = await showResult()
+    try {
+      await wrapper.get('.btn-cancel').trigger('click')
+      const remote = JSON.parse(JSON.stringify(stores.prizeConfig.$state))
+      remote.prizeConfig.prizeList[0].isUsedCount--
+      localStorage.setItem('prizeConfig', JSON.stringify(remote))
+      await wrapper.get('dialog[open] .admin-btn-primary').trigger('click')
+      await vi.advanceTimersByTimeAsync(10)
+      expect(stores.personConfig.getAlreadyPersonList).toHaveLength(3)
+      expect(stores.prizeConfig.getAuditLog).toHaveLength(0)
+      expect(toastOpen).toHaveBeenCalledWith(expect.objectContaining({ type: 'warning' }))
+    }
+    finally {
+      localStorage.removeItem('prizeConfig')
+      wrapper.unmount()
+    }
+  })
+
+  it('keeps the draw lock through the roster write after a redraw', async () => {
+    const { wrapper, stores } = await showResult()
+    let finishWrite!: () => void
+    const pending = new Promise<void>((resolve) => {
+      finishWrite = resolve
+    })
+    const write = vi.spyOn(personDbStore, 'setItem').mockImplementation(async (_key, value) => {
+      await pending
+      return value
+    })
+    const unsubscribe = stores.personConfig.$subscribe(() => {
+      void savePersonConfig(stores.personConfig.getAllPersonList)
+    })
+    try {
+      await wrapper.get('.lucky-element-card').trigger('click')
+      await wrapper.get('dialog[open] .admin-btn-primary').trigger('click')
+      await vi.advanceTimersByTimeAsync(10)
+      expect(write).toHaveBeenCalledTimes(1)
+      expect(tryAcquireDrawLockSync()).toBeNull()
+      finishWrite()
+      await vi.advanceTimersByTimeAsync(10)
+      const release = tryAcquireDrawLockSync()
+      expect(release).toBeTypeOf('function')
+      release?.()
+    }
+    finally {
+      finishWrite()
+      unsubscribe()
+      wrapper.unmount()
+    }
+  })
 
   it('commits winners immediately on reveal and records a double click on continue only once', async () => {
     const { wrapper, stores } = await showResult()

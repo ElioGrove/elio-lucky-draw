@@ -47,11 +47,21 @@ const person = z.object({
   prizeName: z.array(z.string()),
   prizeId: z.array(z.string()),
   prizeTime: z.array(z.string()),
-}).passthrough()
+}).passthrough().refine(p => p.isWin === (p.prizeId.length > 0)
+  && p.prizeName.length === p.prizeId.length
+  && p.prizeTime.length === p.prizeId.length
+  && (p.prizeId.length < 2 || new Set(p.prizeId).size === p.prizeId.length))
+
+function migratePrizeListVisibility(value: unknown) {
+  if (value && typeof value === 'object' && 'isSHowPrizeList' in value && !('isShowPrizeList' in value))
+    return { ...value, isShowPrizeList: value.isSHowPrizeList }
+  return value
+}
+
 export const configSchemas = {
-  globalConfig: z.object({ globalConfig: z.object({
+  globalConfig: z.object({ globalConfig: z.preprocess(migratePrizeListVisibility, z.object({
     rowCount: integer(...numericLimits.rowCount),
-    isSHowPrizeList: z.boolean(),
+    isShowPrizeList: z.boolean(),
     isShowAvatar: z.boolean().default(false),
     topTitle: z.string(),
     language: z.enum(['en', 'zhCn']),
@@ -72,7 +82,7 @@ export const configSchemas = {
     musicVolume: integer(0, 100).default(100),
     musicMuted: z.boolean().default(false),
     imageList: z.array(media).max(1000),
-  }) }),
+  })) }),
   personConfig: z.object({ personConfig: z.object({
     allPersonList: z.array(person).max(100000),
     alreadyPersonList: z.array(person).max(100000).optional(),

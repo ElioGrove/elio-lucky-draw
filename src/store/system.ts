@@ -1,10 +1,23 @@
 import { defineStore } from 'pinia'
 
+export enum DrawStatus {
+  Idle,
+  Ready,
+  Rolling,
+  Result,
+  Resetting,
+}
+
+export function isDrawLocked(status: DrawStatus) {
+  return status === DrawStatus.Rolling || status === DrawStatus.Result || status === DrawStatus.Resetting
+}
+
 export const useSystem = defineStore('system', {
   state() {
     return {
       isMobile: false,
-      drawStatus: 0,
+      drawStatus: DrawStatus.Idle,
+      pendingRosterReads: 0,
     }
   },
   getters: {
@@ -19,7 +32,7 @@ export const useSystem = defineStore('system', {
     setIsMobile(isMobile: boolean) {
       this.isMobile = isMobile
     },
-    setDrawStatus(status: number) {
+    setDrawStatus(status: DrawStatus) {
       this.drawStatus = status
     },
   },

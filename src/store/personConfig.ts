@@ -33,12 +33,6 @@ export const usePersonConfig = defineStore('person', {
         return item.isWin === true
       })
     },
-    // 兼容旧引用：与 getAlreadyPersonList 保持一致，避免冗余副本漂移
-    getAlreadyPersonDetail(state) {
-      return state.personConfig.allPersonList.filter((item: IPersonConfig) => {
-        return item.isWin === true
-      })
-    },
     // 获取未中奖人员名单
     getNotPersonList(state) {
       return state.personConfig.allPersonList.filter((item: IPersonConfig) => {
@@ -226,10 +220,6 @@ export const usePersonConfig = defineStore('person', {
     // 删除所有人员
     deleteAllPerson() {
       this.personConfig.allPersonList = []
-    },
-    // 删除所有人员
-    resetPerson() {
-      this.deleteAllPerson()
     },
     // 重置已中奖人员
     resetAlreadyPerson() {

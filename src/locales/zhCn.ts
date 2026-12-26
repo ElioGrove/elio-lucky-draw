@@ -354,6 +354,7 @@ export default {
     storageBlockedDraw: '本机存储异常或空间不足，已暂停开奖。请先导出当前数据备份并清理存储后再继续。',
     remoteDrawInProgress: '另一标签页正在开奖中，请等待本轮落盘后再修改名单或奖项，以免数据冲突。',
     drawLockedByOtherTab: '另一个标签页正在抽奖中，请等待该标签页完成开奖后再操作。',
+    drawDataChanged: '名单或奖项已更新，操作已取消。请核对最新中奖记录后再继续。',
     configRecovery: '本机配置无法正常读取，已使用默认配置；原始异常数据仍保留，请在备份与恢复中导出检查',
     backupFailed: '备份失败，请检查本机存储及媒体文件，备份上限为 200 MB',
     backupInvalid: '备份文件无效、不完整或超过 200 MB，当前数据未被修改',

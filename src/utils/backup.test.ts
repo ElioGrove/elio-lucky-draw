@@ -46,16 +46,44 @@ describe('backup restoration and damaged storage', () => {
   })
   it('reads older backups and saved events without resetting their configuration', () => {
     const old = fixture()
+    old.global.globalConfig.isSHowPrizeList = false
+    delete old.global.globalConfig.isShowPrizeList
     old.global.globalConfig.topTitle = 'Existing event'
     delete old.global.globalConfig.musicVolume
     delete old.global.globalConfig.musicMuted
     localStorage.setItem('globalConfig', JSON.stringify(old.global))
     const restored = JSON.parse(safeConfigStorage.getItem('globalConfig')!)
     expect(restored.globalConfig.topTitle).toBe('Existing event')
+    expect(restored.globalConfig.isShowPrizeList).toBe(false)
+    expect(restored.globalConfig).not.toHaveProperty('isSHowPrizeList')
     expect(restored.globalConfig.musicList).toEqual(old.global.globalConfig.musicList)
     expect(restored.globalConfig.musicVolume).toBe(100)
     expect(restored.globalConfig.musicMuted).toBe(false)
     expect(validateBackup(old).global.globalConfig).toEqual(restored.globalConfig)
+  })
+  it('rejects misaligned or contradictory wins while preserving multi-prize histories', () => {
+    const { personConfig, prizeConfig } = useStore()
+    personConfig.setDefaultPersonList()
+    for (const prize of prizeConfig.getPrizeConfig.slice(0, 2)) {
+      prizeConfig.commitRoundWin(prize.id, 1)
+      personConfig.addAlreadyPersonList([personConfig.getAllPersonList[0]], prize)
+    }
+    const backup = fixture()
+    const winner = backup.people.personConfig.allPersonList[0]
+    expect(validateBackup(backup).people.personConfig.allPersonList[0]).toEqual(winner)
+    for (const changes of [{ isWin: false }, { prizeName: [] }, { prizeTime: [] }, { prizeId: [] }, { prizeId: ['001', '001'] }]) {
+      backup.people.personConfig.allPersonList[0] = { ...winner, ...changes }
+      expect(() => validateBackup(backup)).toThrow()
+    }
+  })
+  it('reconciles active prize counters without rejecting retired temporary prize history', () => {
+    const { personConfig, prizeConfig } = useStore()
+    personConfig.setDefaultPersonList()
+    const prize = prizeConfig.getPrizeConfig[0]
+    personConfig.addAlreadyPersonList([personConfig.getAllPersonList[0]], { ...prize, id: 'past-temporary' })
+    expect(() => validateBackup(fixture())).not.toThrow()
+    prizeConfig.commitRoundWin(prize.id, 1)
+    expect(() => validateBackup(fixture())).toThrow('Inconsistent prize progress')
   })
   it('rejects missing media references', () => {
     const backup = fixture()

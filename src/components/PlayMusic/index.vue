@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import useStore from '@/store'
+import { isDrawLocked as locksControls } from '@/store/system'
 import { audioDbStore } from '@/utils/mediaStore'
 import { resolveMusicUrl } from '@/utils/music'
 
@@ -22,7 +23,7 @@ const globalConfig = useStore().globalConfig
 const system = useStore().system
 const { getMusicList: localMusicList, getCurrentMusic: currentMusic, getMusicVolume: musicVolume, getMusicMuted: musicMuted } = storeToRefs(globalConfig)
 const { getDrawStatus: drawStatus } = storeToRefs(system)
-const isDrawLocked = computed(() => drawStatus.value >= 2)
+const isDrawLocked = computed(() => locksControls(drawStatus.value))
 
 function failPlayback(item: IMusic, key: string) {
   globalConfig.setCurrentMusic(item, true)

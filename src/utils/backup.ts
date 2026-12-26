@@ -28,6 +28,18 @@ export function validateBackup(value: unknown): Backup {
   if (hasUnsafeKeys(value))
     throw new Error('Invalid backup keys')
   const backup = schema.parse(value)
+  // Completed temporary prizes can disappear while their winner histories remain.
+  // Reconcile only prizes that are still part of the event.
+  const { prizeList, temporaryPrize } = backup.prizes.prizeConfig
+  const prizes = temporaryPrize.isShow ? [...prizeList, temporaryPrize] : prizeList
+  const counts = new Map<string, number>()
+  for (const person of backup.people.personConfig.allPersonList) {
+    for (const id of person.prizeId)
+      counts.set(id, (counts.get(id) ?? 0) + 1)
+  }
+  if (prizes.some(prize => (counts.get(String(prize.id)) ?? 0) !== prize.isUsedCount))
+    throw new Error('Inconsistent prize progress')
+
   for (const [entries, prefix] of [[backup.images, 'image/'], [backup.audio, 'audio/'], [backup.avatars, 'image/']] as const) {
     if (new Set(entries.map(([key]) => key)).size !== entries.length
       || entries.some(([key, data]) => !key || !data.startsWith(`data:${prefix}`))) {

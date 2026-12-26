@@ -5,10 +5,11 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PlayMusic from '@/components/PlayMusic/index.vue'
 import useStore from '@/store'
+import { DrawStatus } from '@/store/system'
 import { themeChange } from '@/utils'
 import { createBestEffortBackup, downloadBlob } from '@/utils/backup'
 import { parseConfig } from '@/utils/configSchema'
-import { persistenceIssue } from '@/utils/persistence'
+import { markPrizesSynced, persistenceIssue } from '@/utils/persistence'
 import { remoteDrawActive, runAsRemoteSync, startTabSync } from '@/utils/tabSync'
 
 const BROWSER_TIP_STORAGE_KEY = 'luck-browser-tip-dismissed'
@@ -62,14 +63,19 @@ function dismissTip() {
 }
 
 async function applyRemoteStore(key: ConfigKey) {
-  if (drawStatus.value === 2 && key !== 'globalConfig') {
+  if (drawStatus.value === DrawStatus.Rolling && key !== 'globalConfig') {
     pendingSyncKeys.add(key)
     return
   }
   if (key === 'personConfig') {
-    const applied = await personConfig.hydrateFromStorage(() => drawStatus.value === 2)
-    if (!applied && drawStatus.value === 2) {
-      pendingSyncKeys.add(key)
+    system.pendingRosterReads++
+    try {
+      const applied = await personConfig.hydrateFromStorage(() => drawStatus.value === DrawStatus.Rolling)
+      if (!applied && drawStatus.value === DrawStatus.Rolling)
+        pendingSyncKeys.add(key)
+    }
+    finally {
+      system.pendingRosterReads--
     }
     return
   }
@@ -85,12 +91,9 @@ async function applyRemoteStore(key: ConfigKey) {
       themeChange(parsed.globalConfig.theme.name)
     }
     else if (key === 'prizeConfig' && 'prizeConfig' in parsed) {
-      if (drawStatus.value === 2) {
-        pendingSyncKeys.add(key)
-        return
-      }
       await runAsRemoteSync('prizeConfig', () => {
         prizeConfig.applyRemoteState(parsed.prizeConfig)
+        markPrizesSynced(raw)
       })
     }
   }
@@ -100,7 +103,7 @@ async function applyRemoteStore(key: ConfigKey) {
 }
 
 watch(drawStatus, (status) => {
-  if (status !== 2 && pendingSyncKeys.size > 0) {
+  if (status !== DrawStatus.Rolling && pendingSyncKeys.size > 0) {
     const keys = [...pendingSyncKeys]
     pendingSyncKeys.clear()
     for (const key of keys) {

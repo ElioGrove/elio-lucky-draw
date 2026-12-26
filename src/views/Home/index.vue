@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { Options as ConfettiOptions } from 'canvas-confetti'
-import type { BufferGeometry, Material, Texture } from 'three'
-import type { IPersonConfig } from '@/types/storeType'
+import type { IPersonConfig, IPrizeConfig } from '@/types/storeType'
 import * as TWEEN from '@tweenjs/tween.js'
 import confetti from 'canvas-confetti'
 import { storeToRefs } from 'pinia'
@@ -14,8 +13,10 @@ import { useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
 import ConfirmDialog from '@/components/ConfirmDialog/index.vue'
 import StarsBackground from '@/components/StarsBackground/index.vue'
+import { useDrawGuard } from '@/hooks/useDrawGuard'
 import { useElementPosition, useElementStyle } from '@/hooks/useElement'
 import useStore from '@/store'
+import { DrawStatus, isDrawLocked } from '@/store/system'
 import { filterData, selectCard } from '@/utils'
 import { loadAvatarCache, resolvePersonAvatar } from '@/utils/avatar'
 import { rgba } from '@/utils/color'
@@ -24,14 +25,14 @@ import { publicAssetUrl } from '@/utils/mediaStore'
 import { persistenceIssue } from '@/utils/persistence'
 import { flushPersonWrites } from '@/utils/personStorage'
 import { sampleWithoutReplacement } from '@/utils/random'
-import { hasWebLocks, tryAcquireDrawLock, tryAcquireDrawLockSync } from '@/utils/tabSync'
+import { tryAcquireDrawLock } from '@/utils/tabSync'
 import { getDrawCount } from '@/utils/validation'
 import PrizeList from './PrizeList.vue'
-import 'vue-toast-notification/dist/theme-sugar.css'
 
 const { t } = useI18n()
 const faviconUrl = publicAssetUrl('favicon.svg')
 const toast = useToast()
+const { editWinners, storageBlocksDraw, warn } = useDrawGuard()
 const router = useRouter()
 const personConfig = useStore().personConfig
 const globalConfig = useStore().globalConfig
@@ -41,9 +42,9 @@ const system = useStore().system
 const { getAllPersonList: allPersonList, getNotPersonList: notPersonList, getNotThisPrizePersonList: notThisPrizePersonList,
 } = storeToRefs(personConfig)
 const { getCurrentPrize: currentPrize } = storeToRefs(prizeConfig)
-const { getTopTitle: topTitle, getCardColor: cardColor, getPatterColor: patternColor, getPatternList: patternList, getTextColor: textColor, getLuckyColor: luckyColor, getCardSize: cardSize, getTextSize: textSize, getRowCount: rowCount, getBackground: homeBackground, getIsShowAvatar: isShowAvatar } = storeToRefs(globalConfig)
+const { getTopTitle: topTitle, getCardColor: cardColor, getPatternColor: patternColor, getPatternList: patternList, getTextColor: textColor, getLuckyColor: luckyColor, getCardSize: cardSize, getTextSize: textSize, getRowCount: rowCount, getBackground: homeBackground, getIsShowAvatar: isShowAvatar } = storeToRefs(globalConfig)
 const tableData = ref<IPersonConfig[]>([])
-const currentStatus = ref(0) // 0初始，1准备，2抽奖中，3结果，4回位中
+const currentStatus = ref<DrawStatus>(DrawStatus.Idle)
 const confirmDialog = ref<InstanceType<typeof ConfirmDialog>>()
 
 interface CommittedRound {
@@ -52,7 +53,7 @@ interface CommittedRound {
   personIds: number[]
   winners: Array<{ uid: string, name: string }>
   batchIndex: number
-  drawCount: number
+  usedCount: number
 }
 const committedRound = ref<CommittedRound | null>(null)
 
@@ -82,8 +83,6 @@ const targets: TargetType = {
 
 const luckyTargets = ref<IPersonConfig[]>([])
 const luckyCardList = ref<number[]>([])
-const luckyCount = ref(10)
-const personPool = ref<IPersonConfig[]>([])
 
 const intervalTimer = ref<ReturnType<typeof setInterval> | null>(null)
 const confettiFrameIds = new Set<number>()
@@ -112,16 +111,16 @@ function initTableData() {
   })), rowCount.value)
 }
 function init() {
-  const felidView = 40
+  const fieldOfView = 40
   const width = window.innerWidth
   const height = window.innerHeight * 0.9
   const aspect = width / height
   const nearPlane = 1
   const farPlane = 10000
-  const WebGLoutput = containerRef.value
+  const container = containerRef.value
 
   scene.value = new Scene()
-  camera.value = new PerspectiveCamera(felidView, aspect, nearPlane, farPlane)
+  camera.value = new PerspectiveCamera(fieldOfView, aspect, nearPlane, farPlane)
   camera.value.position.z = cameraZ.value
   renderer.value = new CSS3DRenderer()
   renderer.value.setSize(width, height)
@@ -131,7 +130,7 @@ function init() {
   renderer.value.domElement.style.top = '50%'
   renderer.value.domElement.style.left = '50%'
   renderer.value.domElement.style.transform = 'translate(-50%, -50%)'
-  WebGLoutput!.appendChild(renderer.value.domElement)
+  container!.appendChild(renderer.value.domElement)
 
   controls.value = new TrackballControls(camera.value, renderer.value.domElement)
   controls.value.rotateSpeed = 1
@@ -313,7 +312,7 @@ function onWindowResize() {
   camera.value.updateProjectionMatrix()
 
   renderer.value.setSize(width, height)
-  if (currentStatus.value === 3) {
+  if (currentStatus.value === DrawStatus.Result) {
     repositionWinnerCards()
   }
   render()
@@ -437,7 +436,7 @@ function render() {
   }
 }
 async function enterLottery() {
-  if (!canOperate.value || currentStatus.value !== 0 || objects.value.length === 0) {
+  if (!canOperate.value || currentStatus.value !== DrawStatus.Idle || objects.value.length === 0) {
     return
   }
   await prepareLottery(1000)
@@ -445,7 +444,7 @@ async function enterLottery() {
 
 async function prepareLottery(duration: number) {
   canOperate.value = false
-  currentStatus.value = 4
+  currentStatus.value = DrawStatus.Resetting
   stopConfetti()
   if (!intervalTimer.value) {
     randomBallData()
@@ -461,75 +460,45 @@ async function prepareLottery(duration: number) {
   if (disposed) {
     return
   }
-  currentStatus.value = 1
+  currentStatus.value = DrawStatus.Ready
   canOperate.value = true
   rollBall(0.1, 2000)
 }
-function startDrawWithLock(count: number) {
-  const leftover = count
-  luckyCount.value = count
-  luckyTargets.value = sampleWithoutReplacement(personPool.value, luckyCount.value)
-
+async function beginDraw(count: number, prize: IPrizeConfig, pool: IPersonConfig[]) {
+  if (acquiringDrawLock)
+    return
+  acquiringDrawLock = true
+  const release = await tryAcquireDrawLock()
+  acquiringDrawLock = false
+  if (!release) {
+    warn('drawLockedByOtherTab')
+    return
+  }
+  if (disposed || currentStatus.value !== DrawStatus.Ready || !canOperate.value || storageBlocksDraw()) {
+    release()
+    return
+  }
+  // The roster or prize can change while waiting for a dialog or a Web Lock.
+  if (prize !== currentPrize.value || count > getDrawCount(prize, objects.value.length)
+    || pool !== (prize.isAll ? notThisPrizePersonList.value : notPersonList.value)) {
+    release()
+    warn('drawDataChanged')
+    return
+  }
+  releaseDrawLock = release
+  luckyTargets.value = sampleWithoutReplacement(pool, count)
   toast.open({
-    message: escapeHtml(t('error.startDraw', { prizeName: currentPrize.value.name, leftover })),
+    message: escapeHtml(t('error.startDraw', { prizeName: prize.name, leftover: count })),
     type: 'default',
     position: 'top-right',
     duration: 8000,
   })
-  currentStatus.value = 2
+  currentStatus.value = DrawStatus.Rolling
   rollBall(10, 3000)
-}
-function notifyDrawLockedByOtherTab() {
-  toast.open({
-    message: escapeHtml(t('error.drawLockedByOtherTab')),
-    type: 'warning',
-    position: 'top-right',
-    duration: 6000,
-  })
-}
-function beginDraw(count: number) {
-  if (acquiringDrawLock)
-    return
-  if (!hasWebLocks()) {
-    const release = tryAcquireDrawLockSync()
-    if (!release) {
-      notifyDrawLockedByOtherTab()
-      return
-    }
-    releaseDrawLock = release
-    startDrawWithLock(count)
-    return
-  }
-  acquiringDrawLock = true
-  void tryAcquireDrawLock().then((release) => {
-    acquiringDrawLock = false
-    if (disposed || currentStatus.value !== 1 || !canOperate.value || storageBlocksDraw()) {
-      release?.()
-      return
-    }
-    if (!release) {
-      notifyDrawLockedByOtherTab()
-      return
-    }
-    releaseDrawLock = release
-    startDrawWithLock(count)
-  })
-}
-function storageBlocksDraw() {
-  if (persistenceIssue.value) {
-    toast.open({
-      message: escapeHtml(t('error.storageBlockedDraw')),
-      type: 'error',
-      position: 'top-right',
-      duration: 10000,
-    })
-    return true
-  }
-  return false
 }
 // 开始抽奖
 function startLottery() {
-  if (!canOperate.value || currentStatus.value !== 1 || storageBlocksDraw())
+  if (!canOperate.value || currentStatus.value !== DrawStatus.Ready || storageBlocksDraw())
     return
   // 验证是否已抽完全部奖项
   if (!currentPrize.value?.isShow || currentPrize.value.isUsed) {
@@ -547,8 +516,9 @@ function startLottery() {
     toast.open({ message: t('error.invalidDraw'), type: 'warning', position: 'top-right' })
     return
   }
-  personPool.value = currentPrize.value.isAll ? notThisPrizePersonList.value : notPersonList.value
-  if (personPool.value.length <= 0) {
+  const prize = currentPrize.value
+  const pool = prize.isAll ? notThisPrizePersonList.value : notPersonList.value
+  if (pool.length <= 0) {
     toast.open({
       message: t('error.personNotEnough'),
       type: 'warning',
@@ -558,23 +528,16 @@ function startLottery() {
     return
   }
   // 本轮所需人数不足时，询问操作员是否直接抽取剩余可用人数
-  if (personPool.value.length < drawCount) {
-    const available = personPool.value.length
+  if (pool.length < drawCount) {
+    const available = pool.length
     confirmDialog.value?.open(
       t('dialog.partialDrawConfirm', { available, planned: drawCount }),
-      () => {
-        if (!canOperate.value || currentStatus.value !== 1 || storageBlocksDraw())
-          return
-        personPool.value = currentPrize.value.isAll ? notThisPrizePersonList.value : notPersonList.value
-        const count = Math.min(available, personPool.value.length)
-        if (count > 0)
-          beginDraw(count)
-      },
+      () => beginDraw(available, prize, pool),
       { title: t('dialog.partialDrawTitle'), confirmText: t('button.drawRemaining', { count: available }), variant: 'warning' },
     )
     return
   }
-  beginDraw(drawCount)
+  void beginDraw(drawCount, prize, pool)
 }
 
 function bindWinnerCardRedraw(element: HTMLElement, cardIndex: number) {
@@ -586,8 +549,31 @@ function bindWinnerCardRedraw(element: HTMLElement, cardIndex: number) {
   }
 }
 
+// Replacing a store during cross-tab sync detaches the displayed result.
+// An open confirmation must also recheck live winner identities under the lock.
+watch([allPersonList, () => prizeConfig.prizeConfig], ([people, prizes], [previousPeople, previousPrizes]) => {
+  if (!committedRound.value)
+    return
+  if (people !== previousPeople || prizes.auditLog[0]?.id !== previousPrizes.auditLog[0]?.id
+    || JSON.stringify(prizes.currentPrize) !== JSON.stringify(previousPrizes.currentPrize)) {
+    committedRound.value = null
+    warn('drawDataChanged')
+  }
+})
+
+function canEditRound(round: CommittedRound) {
+  const prize = prizeConfig.findPrizeById(round.prizeId)
+  return currentStatus.value === DrawStatus.Result && canOperate.value && committedRound.value === round
+    && prize === currentPrize.value && prize.isUsedCount === round.usedCount
+    && round.personIds.every((id, index) => {
+      const winner = luckyTargets.value[index]
+      return winner?.id === id && winner.uid === round.winners[index].uid
+        && allPersonList.value.includes(winner) && winner.prizeId.includes(round.prizeId)
+    })
+}
+
 function handleWinnerCardClick(slotIndex: number) {
-  if (!canOperate.value || currentStatus.value !== 3 || !committedRound.value || storageBlocksDraw())
+  if (!canOperate.value || currentStatus.value !== DrawStatus.Result || !committedRound.value || storageBlocksDraw())
     return
   const round = committedRound.value
   const target = luckyTargets.value[slotIndex]
@@ -598,29 +584,23 @@ function handleWinnerCardClick(slotIndex: number) {
   if (!prize)
     return
 
-  const eligiblePool = (prize.isAll ? notThisPrizePersonList.value : notPersonList.value)
-    .filter(candidate => candidate.id !== target.id)
-  const hasReplacement = eligiblePool.length > 0
+  const hasReplacement = (prize.isAll ? notThisPrizePersonList.value : notPersonList.value).length > 0
 
   confirmDialog.value?.open(
     hasReplacement
       ? t('dialog.redrawWinnerConfirm', { name: target.name, prize: round.prizeName })
       : t('dialog.voidSingleWinnerConfirm', { name: target.name, prize: round.prizeName }),
-    () => {
-      if (!committedRound.value || committedRound.value !== round || storageBlocksDraw())
+    () => editWinners(() => canEditRound(round) && luckyTargets.value[slotIndex] === target, () => {
+      const nextPool = prize.isAll ? notThisPrizePersonList.value : notPersonList.value
+      if (hasReplacement !== (nextPool.length > 0)) {
+        warn('drawDataChanged')
         return
-      const currentTarget = luckyTargets.value[slotIndex]
-      const currentCardIdx = luckyCardList.value[slotIndex]
-      if (!currentTarget || currentCardIdx === undefined)
+      }
+      const [replacement] = sampleWithoutReplacement(nextPool, 1)
+      const removed = personConfig.revokePrizeWin([target.id], round.prizeId)
+      if (!removed)
         return
-
-      personConfig.revokePrizeWin([currentTarget.id], round.prizeId)
-
-      const nextPool = (prize.isAll ? notThisPrizePersonList.value : notPersonList.value)
-        .filter(candidate => candidate.id !== currentTarget.id)
-
-      if (nextPool.length > 0) {
-        const [replacement] = sampleWithoutReplacement(nextPool, 1)
+      if (replacement) {
         personConfig.addAlreadyPersonList([replacement], prize)
         luckyTargets.value[slotIndex] = replacement
         round.personIds[slotIndex] = replacement.id
@@ -630,16 +610,16 @@ function handleWinnerCardClick(slotIndex: number) {
           prizeId: round.prizeId,
           prizeName: round.prizeName,
           winners: [
-            { uid: currentTarget.uid, name: currentTarget.name },
+            { uid: target.uid, name: target.name },
             { uid: replacement.uid, name: replacement.name },
           ],
         })
-        const item = objects.value[currentCardIdx]
+        const item = objects.value[cardIndex]
         if (item) {
           item.element = useElementStyle(
             item.element,
             replacement,
-            currentCardIdx,
+            cardIndex,
             patternList.value,
             patternColor.value,
             luckyColor.value,
@@ -648,7 +628,7 @@ function handleWinnerCardClick(slotIndex: number) {
             'lucky',
             avatarCache,
           )
-          bindWinnerCardRedraw(item.element, currentCardIdx)
+          bindWinnerCardRedraw(item.element, cardIndex)
           item.rotation.y = Math.PI
           new TWEEN.Tween(item.rotation)
             .to({ x: 0, y: 0, z: 0 }, 500)
@@ -658,19 +638,19 @@ function handleWinnerCardClick(slotIndex: number) {
         }
       }
       else {
-        prizeConfig.rollbackRoundWin(round.prizeId, 1, round.batchIndex)
+        prizeConfig.rollbackRoundWin(round.prizeId, removed, round.batchIndex)
         prizeConfig.addAuditLog({
           action: 'void_winner',
           prizeId: round.prizeId,
           prizeName: round.prizeName,
-          winners: [{ uid: currentTarget.uid, name: currentTarget.name }],
+          winners: [{ uid: target.uid, name: target.name }],
         })
-        const removedItem = objects.value[currentCardIdx]
+        const removedItem = objects.value[cardIndex]
         if (removedItem) {
           useElementStyle(
             removedItem.element,
             {} as IPersonConfig,
-            currentCardIdx,
+            cardIndex,
             patternList.value,
             patternColor.value,
             cardColor.value,
@@ -679,7 +659,7 @@ function handleWinnerCardClick(slotIndex: number) {
             'sphere',
             avatarCache,
           )
-          const sphereTarget = targets.sphere[currentCardIdx]
+          const sphereTarget = targets.sphere[cardIndex]
           if (sphereTarget) {
             removedItem.position.copy(sphereTarget.position)
             removedItem.rotation.copy(sphereTarget.rotation)
@@ -689,7 +669,7 @@ function handleWinnerCardClick(slotIndex: number) {
         luckyCardList.value.splice(slotIndex, 1)
         round.personIds.splice(slotIndex, 1)
         round.winners.splice(slotIndex, 1)
-        round.drawCount = round.personIds.length
+        round.usedCount -= removed
         if (luckyCardList.value.length === 0) {
           committedRound.value = null
           void prepareLottery(350)
@@ -699,7 +679,7 @@ function handleWinnerCardClick(slotIndex: number) {
           render()
         }
       }
-    },
+    }),
     {
       title: hasReplacement ? t('dialog.redrawWinnerTitle') : t('dialog.voidSingleWinnerTitle'),
       confirmText: hasReplacement ? t('button.redrawWinner') : t('button.voidSingleWinner'),
@@ -709,11 +689,30 @@ function handleWinnerCardClick(slotIndex: number) {
 }
 
 async function stopLottery() {
-  if (!canOperate.value || currentStatus.value !== 2) {
+  if (!canOperate.value || currentStatus.value !== DrawStatus.Rolling) {
     return
   }
   canOperate.value = false
   rollBall(0, 1)
+
+  if (!releaseDrawLock || storageBlocksDraw()) {
+    releaseActiveDrawLock()
+    await prepareLottery(350)
+    return
+  }
+  // Allocate every card before committing so display slots and winners cannot diverge.
+  const cards: number[] = []
+  for (let index = 0; index < luckyTargets.value.length; index++) {
+    const card = selectCard(cards, objects.value.length)
+    if (card === null) {
+      releaseActiveDrawLock()
+      toast.open({ message: t('error.invalidDraw'), type: 'warning', position: 'top-right' })
+      await prepareLottery(350)
+      return
+    }
+    cards.push(card)
+  }
+  luckyCardList.value = cards
 
   // Commit winners immediately upon reveal so refresh/crash/accidental exit cannot lose results.
   const activePrize = currentPrize.value
@@ -727,20 +726,15 @@ async function stopLottery() {
     personIds: drawnPeople.map(p => p.id),
     winners: drawnPeople.map(p => ({ uid: p.uid, name: p.name })),
     batchIndex,
-    drawCount: drawnCount,
+    usedCount: activePrize.isUsedCount,
   }
-  luckyCount.value = 0
 
   const windowSize = { width: window.innerWidth, height: window.innerHeight }
   const revealPromises: Promise<void>[] = []
   let celebrationFired = false
 
   luckyTargets.value.forEach((person: IPersonConfig, index: number) => {
-    const cardIndex = selectCard(luckyCardList.value, tableData.value.length)
-    if (cardIndex === null) {
-      return
-    }
-    luckyCardList.value.push(cardIndex)
+    const cardIndex = cards[index]
     const totalLuckyCount = luckyTargets.value.length
     const item = objects.value[cardIndex]
     const { xTable, yTable } = useElementPosition(totalLuckyCount, { width: cardSize.value.width * 2, height: cardSize.value.height * 2 }, windowSize, index)
@@ -789,7 +783,7 @@ async function stopLottery() {
   releaseActiveDrawLock()
   if (!disposed) {
     canOperate.value = true
-    currentStatus.value = 3
+    currentStatus.value = DrawStatus.Result
   }
 }
 function finalizeCommittedPrize() {
@@ -804,25 +798,23 @@ function finalizeCommittedPrize() {
 }
 // 继续
 async function continueLottery() {
-  if (!canOperate.value || currentStatus.value !== 3) {
+  if (!canOperate.value || currentStatus.value !== DrawStatus.Result) {
     return
   }
   canOperate.value = false
-  currentStatus.value = 4
+  currentStatus.value = DrawStatus.Resetting
   finalizeCommittedPrize()
   await prepareLottery(350)
 }
 function voidCurrentRound() {
-  if (!canOperate.value || currentStatus.value !== 3 || !committedRound.value)
+  if (!canOperate.value || currentStatus.value !== DrawStatus.Result || !committedRound.value)
     return
   const round = committedRound.value
   confirmDialog.value?.open(
-    t('dialog.voidRound', { prize: round.prizeName, count: round.drawCount }),
-    () => {
-      if (!committedRound.value || committedRound.value !== round)
-        return
-      personConfig.revokePrizeWin(round.personIds, round.prizeId)
-      prizeConfig.rollbackRoundWin(round.prizeId, round.drawCount, round.batchIndex)
+    t('dialog.voidRound', { prize: round.prizeName, count: round.personIds.length }),
+    () => editWinners(() => canEditRound(round), () => {
+      const removed = personConfig.revokePrizeWin(round.personIds, round.prizeId)
+      prizeConfig.rollbackRoundWin(round.prizeId, removed, round.batchIndex)
       prizeConfig.addAuditLog({
         action: 'void_round',
         prizeId: round.prizeId,
@@ -831,7 +823,7 @@ function voidCurrentRound() {
       })
       committedRound.value = null
       void prepareLottery(350)
-    },
+    }),
     { title: t('dialog.voidRoundTitle'), confirmText: t('button.voidRound'), variant: 'warning' },
   )
 }
@@ -955,16 +947,16 @@ function listenKeyboard(e: KeyboardEvent) {
   }
   e.preventDefault()
   switch (currentStatus.value) {
-    case 0:
+    case DrawStatus.Idle:
       enterLottery()
       break
-    case 1:
+    case DrawStatus.Ready:
       startLottery()
       break
-    case 2:
+    case DrawStatus.Rolling:
       stopLottery()
       break
-    case 3:
+    case DrawStatus.Result:
       continueLottery()
       break
     default:
@@ -973,7 +965,7 @@ function listenKeyboard(e: KeyboardEvent) {
 }
 
 function handleBeforeUnload(e: BeforeUnloadEvent) {
-  if (currentStatus.value === 2 || currentStatus.value === 3 || currentStatus.value === 4) {
+  if (isDrawLocked(currentStatus.value)) {
     e.preventDefault()
     e.returnValue = ''
   }
@@ -996,30 +988,7 @@ function cleanup() {
     clearInterval(intervalTimer.value)
     intervalTimer.value = null
   }
-  if (scene.value) {
-    interface DisposableObject extends Object3D {
-      material?: Material | Material[]
-      geometry?: BufferGeometry
-      texture?: Texture
-    }
-    scene.value.traverse((object: DisposableObject) => {
-      if (object.material) {
-        if (Array.isArray(object.material)) {
-          object.material.forEach(material => material.dispose())
-        }
-        else {
-          object.material.dispose()
-        }
-      }
-      if (object.geometry) {
-        object.geometry.dispose()
-      }
-      if (object.texture) {
-        object.texture.dispose()
-      }
-    })
-    scene.value.clear()
-  }
+  scene.value?.clear()
 
   if (objects.value) {
     objects.value.forEach((object) => {
@@ -1054,6 +1023,8 @@ onMounted(() => {
   window.addEventListener('keydown', listenKeyboard)
   window.addEventListener('beforeunload', handleBeforeUnload)
   window.addEventListener('pagehide', releaseActiveDrawLock)
+  if (!isShowAvatar.value)
+    return
   void loadAvatarCache().then((loaded) => {
     if (disposed || loaded.size === 0)
       return
@@ -1071,7 +1042,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
   finalizeCommittedPrize()
-  system.setDrawStatus(0)
+  system.setDrawStatus(DrawStatus.Idle)
   cleanup()
   window.removeEventListener('keydown', listenKeyboard)
   window.removeEventListener('beforeunload', handleBeforeUnload)
@@ -1106,7 +1077,7 @@ onUnmounted(() => {
   <div id="container" ref="containerRef" class="3dContainer">
     <!-- 选中菜单结构 start -->
     <div id="menu">
-      <div v-if="currentStatus === 0 && tableData.length > 0" class="start">
+      <div v-if="currentStatus === DrawStatus.Idle && tableData.length > 0" class="start">
         <button class="btn-start btn-enter" :disabled="!canOperate" @click="enterLottery">
           <strong>{{ t('button.enterLottery') }}</strong>
           <div class="container-stars">
@@ -1119,12 +1090,12 @@ onUnmounted(() => {
         </button>
       </div>
 
-      <button v-if="currentStatus === 4" class="btn btn-primary gap-2" disabled aria-busy="true">
+      <button v-if="currentStatus === DrawStatus.Resetting" class="btn btn-primary gap-2" disabled aria-busy="true">
         <span class="loading loading-spinner loading-sm" />
         {{ t('button.preparingLottery') }}
       </button>
 
-      <div v-if="currentStatus === 1" class="start">
+      <div v-if="currentStatus === DrawStatus.Ready" class="start">
         <button class="btn-start" @click="startLottery">
           <strong>{{ t('button.start') }}</strong>
           <div class="container-stars">
@@ -1138,7 +1109,7 @@ onUnmounted(() => {
         </button>
       </div>
 
-      <div v-if="currentStatus === 2" class="start">
+      <div v-if="currentStatus === DrawStatus.Rolling" class="start">
         <button class="btn-start btn-draw" @click="stopLottery">
           <strong>{{ t('button.selectLucky') }}</strong>
           <div class="container-stars">
@@ -1151,7 +1122,7 @@ onUnmounted(() => {
         </button>
       </div>
 
-      <div v-if="currentStatus === 3" class="flex justify-center gap-6 enStop">
+      <div v-if="currentStatus === DrawStatus.Result" class="flex justify-center gap-6 enStop">
         <div class="start">
           <button class="btn-start" @click="continueLottery">
             <strong>{{ t('button.continue') }}</strong>
@@ -1167,7 +1138,7 @@ onUnmounted(() => {
         </div>
 
         <div class="start">
-          <button class="btn-cancel" @click="voidCurrentRound">
+          <button class="btn-cancel" :disabled="!committedRound" @click="voidCurrentRound">
             <strong>{{ t('button.voidRound') }}</strong>
             <div class="container-stars">
               <div class="stars" />
@@ -1184,7 +1155,7 @@ onUnmounted(() => {
     <!-- end -->
   </div>
   <StarsBackground :home-background="homeBackground" />
-  <PrizeList class="absolute left-0 top-32" :inert="currentStatus >= 2" />
+  <PrizeList class="absolute left-0 top-32" :inert="isDrawLocked(currentStatus)" />
   <ConfirmDialog ref="confirmDialog" data-theme="light" />
 </template>
 

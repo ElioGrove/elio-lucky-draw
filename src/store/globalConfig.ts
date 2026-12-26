@@ -5,7 +5,6 @@ import i18n, { browserLanguage, type Language } from '@/locales/i18n'
 import { resolveMusicUrl } from '@/utils/music'
 import { safeConfigStorage } from '@/utils/persistence'
 import { defaultImageList, defaultMusicList, defaultPatternList } from './data'
-// import { IPrizeConfig } from '@/types/storeType';
 
 function clone<T>(val: T): T {
   return structuredClone(val)
@@ -17,7 +16,7 @@ export function createDefaultGlobalConfig() {
   return {
     globalConfig: {
       rowCount: 17,
-      isSHowPrizeList: true,
+      isShowPrizeList: true,
       isShowAvatar: false,
       topTitle: DEFAULT_TOP_TITLE,
       language: browserLanguage,
@@ -86,7 +85,7 @@ export const useGlobalConfig = defineStore('global', {
       return state.globalConfig.theme.textSize
     },
     // 获取图案颜色
-    getPatterColor(state) {
+    getPatternColor(state) {
       return state.globalConfig.theme.patternColor
     },
     // 获取图案列表
@@ -113,7 +112,7 @@ export const useGlobalConfig = defineStore('global', {
     },
     // 获取是否显示奖品列表
     getIsShowPrizeList(state) {
-      return state.globalConfig.isSHowPrizeList
+      return state.globalConfig.isShowPrizeList
     },
     // 获取当前语言
     getLanguage(state) {
@@ -241,7 +240,7 @@ export const useGlobalConfig = defineStore('global', {
     },
     // 设置是否显示奖品列表
     setIsShowPrizeList(isShowPrizeList: boolean) {
-      this.globalConfig.isSHowPrizeList = isShowPrizeList
+      this.globalConfig.isShowPrizeList = isShowPrizeList
     },
     // 设置是否显示头像
     setIsShowAvatar(isShowAvatar: boolean) {

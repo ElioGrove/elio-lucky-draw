@@ -22,6 +22,21 @@ export function clearPersistenceIssue() {
 }
 const recoveryPrefix = 'luck-recovery-'
 const unreadable = new Map<string, string>()
+// A Web Lock may be granted before the previous writer's storage event arrives.
+let syncedPrizes: string | null = null
+
+export function markPrizesSynced(raw: string) {
+  syncedPrizes = raw
+}
+
+export function prizesAreCurrent() {
+  try {
+    return localStorage.getItem('prizeConfig') === syncedPrizes
+  }
+  catch {
+    return false
+  }
+}
 
 function isConfigKey(key: string): key is ConfigKey {
   return (configKeys as readonly string[]).includes(key)
@@ -61,6 +76,8 @@ export const safeConfigStorage: Storage = {
         persistenceIssue.value = 'error.configRecovery'
       }
       localStorage.setItem(key, value)
+      if (key === 'prizeConfig')
+        markPrizesSynced(value)
       recordStorageWrite(key, true)
       if (isConfigKey(key))
         broadcastStoreChange(key)
