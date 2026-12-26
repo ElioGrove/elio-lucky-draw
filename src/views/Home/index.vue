@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { IPersonConfig, IPrizeConfig } from '@/types/storeType'
 import { storeToRefs } from 'pinia'
-import { nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useToast } from 'vue-toast-notification'
@@ -15,7 +15,7 @@ import { displayAssetUrl } from '@/utils/mediaStore'
 import { persistenceIssue } from '@/utils/persistence'
 import { flushPersonWrites } from '@/utils/personStorage'
 import { tryAcquireDrawLock } from '@/utils/tabSync'
-import { getDrawCount } from '@/utils/validation'
+import { getDrawCount, isDrawablePrize } from '@/utils/validation'
 import PrizeList from './PrizeList.vue'
 import StarButton from './StarButton.vue'
 import { useCardWall } from './useCardWall'
@@ -29,6 +29,10 @@ const router = useRouter()
 
 const { personConfig, globalConfig, prizeConfig, system } = useStore()
 const { getCurrentPrize: currentPrize } = storeToRefs(prizeConfig)
+// A second tab must be able to inspect a finished round without advancing it.
+// After a reload only an explicit host action may resume the event.
+const needsAdvance = computed(() => !isDrawablePrize(currentPrize.value)
+  && (prizeConfig.getTemporaryPrize.isShow || prizeConfig.getPrizeConfig.some(isDrawablePrize)))
 const { getTopTitle: topTitle, getTextColor: textColor, getTextSize: textSize, getBackground: homeBackground } = storeToRefs(globalConfig)
 const currentStatus = ref<DrawStatus>(DrawStatus.Idle)
 const confirmDialog = ref<InstanceType<typeof ConfirmDialog>>()
@@ -53,9 +57,29 @@ function releaseActiveDrawLock() {
     release()
   }
 }
+async function resumeEvent() {
+  const prize = currentPrize.value
+  const status = currentStatus.value
+  canOperate.value = false
+  try {
+    await editWinners(
+      () => currentStatus.value === status && currentPrize.value === prize && needsAdvance.value,
+      () => prizeConfig.selectNextAvailablePrize(true),
+    )
+  }
+  finally {
+    canOperate.value = true
+  }
+}
+
 async function enterLottery() {
   if (!canOperate.value || currentStatus.value !== DrawStatus.Idle || cardCount.value === 0) {
     return
+  }
+  if (needsAdvance.value) {
+    await resumeEvent()
+    if (disposed || needsAdvance.value)
+      return
   }
   await prepareLottery(1000)
 }
@@ -105,6 +129,10 @@ async function beginDraw(count: number, prize: IPrizeConfig, pool: IPersonConfig
 function startLottery() {
   if (!canOperate.value || currentStatus.value !== DrawStatus.Ready || storageBlocksDraw())
     return
+  if (needsAdvance.value) {
+    void resumeEvent()
+    return
+  }
   // 验证是否已抽完全部奖项
   if (!currentPrize.value?.isShow || currentPrize.value.isUsed) {
     toast.open({
@@ -214,7 +242,21 @@ async function continueLottery() {
   }
   canOperate.value = false
   currentStatus.value = DrawStatus.Resetting
-  session.finalize()
+  const round = committedRound.value
+  if (round && currentPrize.value.isUsed) {
+    await editWinners(() => session.isCurrent(round), session.finalize)
+    if (disposed)
+      return
+    if (committedRound.value) {
+      // Another tab holds the lock. Keep the result available for a retry.
+      currentStatus.value = DrawStatus.Result
+      canOperate.value = true
+      return
+    }
+  }
+  else {
+    session.finalize()
+  }
   await prepareLottery(350)
 }
 function voidCurrentRound() {
@@ -284,7 +326,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
   disposed = true
-  session.finalize()
+  session.cancel()
   system.setDrawStatus(DrawStatus.Idle)
   releaseActiveDrawLock()
   window.removeEventListener('keydown', listenKeyboard)
@@ -322,7 +364,7 @@ onUnmounted(() => {
     <div id="menu">
       <div v-if="currentStatus === DrawStatus.Idle && cardCount > 0" class="start">
         <StarButton class="btn-start btn-enter" :disabled="!canOperate" @click="enterLottery">
-          {{ t('button.enterLottery') }}
+          {{ needsAdvance ? t('button.continue') : t('button.enterLottery') }}
         </StarButton>
       </div>
 
@@ -333,7 +375,7 @@ onUnmounted(() => {
 
       <div v-if="currentStatus === DrawStatus.Ready" class="start">
         <StarButton class="btn-start" @click="startLottery">
-          {{ t('button.start') }}
+          {{ needsAdvance ? t('button.continue') : t('button.start') }}
         </StarButton>
       </div>
 

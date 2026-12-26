@@ -22,7 +22,7 @@ export function getDrawCount(prize: IPrizeConfig, cardCount: number) {
     return 0
   }
   let remaining = prize.count - prize.isUsedCount
-  if (prize.separateCount.enable && prize.separateCount.countList.length) {
+  if (prize.separateCount.countList.length) {
     const batches = prize.separateCount.countList
     if (batches.some(batch => !isIntegerInRange(batch.count, 1, prize.count)
       || !isIntegerInRange(batch.isUsedCount, 0, batch.count))
@@ -30,8 +30,10 @@ export function getDrawCount(prize: IPrizeConfig, cardCount: number) {
     || batches.reduce((sum, batch) => sum + batch.isUsedCount, 0) !== prize.isUsedCount) {
       return 0
     }
-    const next = batches.find(batch => batch.isUsedCount < batch.count)
-    remaining = next ? next.count - next.isUsedCount : 0
+    if (prize.separateCount.enable) {
+      const next = batches.find(batch => batch.isUsedCount < batch.count)
+      remaining = next ? next.count - next.isUsedCount : 0
+    }
   }
   return Math.min(remaining, 10, cardCount)
 }

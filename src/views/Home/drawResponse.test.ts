@@ -128,6 +128,26 @@ describe('draw result responsiveness and safety', () => {
     finally { wrapper.unmount() }
   })
 
+  it('preserves the result if another tab holds the lock when continuing', async () => {
+    const { wrapper, stores } = await showResult()
+    const release = tryAcquireDrawLockSync()
+    try {
+      expect(release).toBeTypeOf('function')
+      await wrapper.get('.enStop .btn-start').trigger('click')
+      await vi.advanceTimersByTimeAsync(800)
+      expect(wrapper.get('.btn-cancel').attributes('disabled')).toBeUndefined()
+      expect(stores.prizeConfig.getCurrentPrize).toBe(stores.prizeConfig.getPrizeConfig[0])
+      release?.()
+      await wrapper.get('.enStop .btn-start').trigger('click')
+      await vi.advanceTimersByTimeAsync(800)
+      expect(stores.prizeConfig.getCurrentPrize).toBe(stores.prizeConfig.getPrizeConfig[1])
+    }
+    finally {
+      release?.()
+      wrapper.unmount()
+    }
+  })
+
   it('does not void a round while a different draw holds the lock', async () => {
     const { wrapper, stores } = await showResult()
     const release = tryAcquireDrawLockSync()

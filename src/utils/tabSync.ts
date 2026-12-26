@@ -24,6 +24,7 @@ export interface TabSyncHandlers {
 
 const remoteApplyDepthByKey = new Map<ConfigKey, number>()
 const remoteDrawingTabs = new Set<string>()
+let remoteDrawRevision = 0
 let localDrawLockActive = false
 let sharedChannel: BroadcastChannel | null = null
 
@@ -133,6 +134,12 @@ export function tryAcquireDrawLockSync(): (() => void) | null {
   }
 }
 
+function clearRemoteDrawState() {
+  remoteDrawRevision++
+  remoteDrawingTabs.clear()
+  remoteDrawActive.value = false
+}
+
 export async function refreshRemoteDrawLockState(): Promise<boolean> {
   if (!remoteDrawActive.value)
     return false
@@ -140,12 +147,12 @@ export async function refreshRemoteDrawLockState(): Promise<boolean> {
   if (!locks || typeof locks.query !== 'function')
     return remoteDrawActive.value
   try {
+    const revision = remoteDrawRevision
     const state = await locks.query()
     const stillHeld = state.held?.some(item => item.name === DRAW_LOCK_NAME) ?? false
-    if (!stillHeld && !localDrawLockActive) {
-      remoteDrawingTabs.clear()
-      remoteDrawActive.value = false
-    }
+    // A newer draw may have started while the browser was taking the snapshot.
+    if (state.held && !stillHeld && !localDrawLockActive && revision === remoteDrawRevision)
+      clearRemoteDrawState()
   }
   catch {
     // Ignore Web Locks query failures in restricted contexts.
@@ -166,6 +173,7 @@ export function tryAcquireDrawLock(): Promise<(() => void) | null> {
         return
       }
       localDrawLockActive = true
+      clearRemoteDrawState()
       broadcastDrawState(true)
       return new Promise<void>((releaseLock) => {
         let released = false
@@ -202,6 +210,7 @@ export function startTabSync(
   let listenerChannel: BroadcastChannel | null = null
 
   const updateRemoteDrawFlag = () => {
+    remoteDrawRevision++
     remoteDrawActive.value = remoteDrawingTabs.size > 0
     handlers.onRemoteDrawState?.(remoteDrawActive.value)
   }
@@ -252,8 +261,14 @@ export function startTabSync(
     void handlers.onRemoteChange(event.key)
   }
 
+  const checkRemoteLock = () => {
+    if (remoteDrawActive.value && document.visibilityState !== 'hidden')
+      void refreshRemoteDrawLockState()
+  }
   if (typeof window !== 'undefined') {
     window.addEventListener('storage', handleStorage)
+    window.addEventListener('focus', checkRemoteLock)
+    document.addEventListener('visibilitychange', checkRemoteLock)
   }
 
   return () => {
@@ -263,8 +278,9 @@ export function startTabSync(
     }
     if (typeof window !== 'undefined') {
       window.removeEventListener('storage', handleStorage)
+      window.removeEventListener('focus', checkRemoteLock)
+      document.removeEventListener('visibilitychange', checkRemoteLock)
     }
-    remoteDrawingTabs.clear()
-    remoteDrawActive.value = false
+    clearRemoteDrawState()
   }
 }

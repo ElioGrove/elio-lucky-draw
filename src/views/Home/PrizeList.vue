@@ -85,7 +85,6 @@ function changePersonCount() {
 }
 onMounted(() => {
   prizeListContainerRef.value.style.height = `${getPrizeListHeight()}px`
-  prizeConfig.selectNextAvailablePrize(true)
 })
 </script>
 

@@ -373,7 +373,6 @@ export default {
     fileTooLarge: '文件不能超过 {size} MB',
     notImage: '不是图片',
     notAudio: '不是音频文件',
-    readmeLoadFailed: '操作说明加载失败，请稍后重试',
     personIsAllDone: '抽奖抽完了',
     personNotEnough: '抽奖人数不足',
     startDraw: '现在抽取{prizeName}{leftover}人',
@@ -400,7 +399,6 @@ export default {
     removePerson: '移入未中奖名单',
     defaultTitle: '火星工程集团 - 幸运大抽奖',
     xlsxName: '人口登记表-zhCn.xlsx',
-    readmeName: 'readme-zhCn.md',
   },
   footer: {
     'self-reflection': '行有不得，反求诸己',

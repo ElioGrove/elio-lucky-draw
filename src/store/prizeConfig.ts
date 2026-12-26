@@ -2,7 +2,7 @@ import type { IDrawAuditEntry, IPrizeConfig } from '@/types/storeType'
 import dayjs from 'dayjs'
 import { defineStore } from 'pinia'
 import { auditLogLimit } from '@/utils/configSchema'
-import { isDrawablePrize } from '@/utils/validation'
+import { getDrawCount, isDrawablePrize } from '@/utils/validation'
 import { defaultPrizeList, defaultTemporaryPrize } from './data'
 import { usePersonConfig } from './personConfig'
 
@@ -162,26 +162,28 @@ export const usePrizeConfig = defineStore('prize', {
     findPrizeById(prizeId: string): IPrizeConfig | undefined {
       return resolvePrize(this.prizeConfig, prizeId)
     },
-    commitRoundWin(prizeId: string, drawCount: number): { batchIndex: number, prize: IPrizeConfig | undefined } {
+    commitRoundWin(prizeId: string, drawCount: number) {
       const prize = this.findPrizeById(prizeId)
-      if (!prize || drawCount <= 0) {
-        return { batchIndex: -1, prize }
-      }
+      // Reject the entire round before writing either counter or winner history.
+      if (!prize || !Number.isSafeInteger(drawCount) || drawCount <= 0 || drawCount > getDrawCount(prize, drawCount))
+        return null
+
       let batchIndex = -1
-      const customCount = prize.separateCount
-      if (customCount && customCount.enable && customCount.countList.length > 0) {
-        for (let i = 0; i < customCount.countList.length; i++) {
-          if (customCount.countList[i].isUsedCount < customCount.countList[i].count) {
-            customCount.countList[i].isUsedCount = Math.min(
-              customCount.countList[i].count,
-              customCount.countList[i].isUsedCount + drawCount,
-            )
-            batchIndex = i
-            break
-          }
-        }
+      // Disabled batches in older backups still carry progress. Only enabled
+      // batches restrict the draw to one boundary and need a specific rollback index.
+      const { enable, countList } = prize.separateCount
+      let remaining = drawCount
+      for (let i = 0; i < countList.length && remaining > 0; i++) {
+        const batch = countList[i]
+        const used = Math.min(remaining, batch.count - batch.isUsedCount)
+        if (!used)
+          continue
+        batch.isUsedCount += used
+        remaining -= used
+        if (enable)
+          batchIndex = i
       }
-      prize.isUsedCount = Math.min(prize.count, prize.isUsedCount + drawCount)
+      prize.isUsedCount += drawCount
       prize.isUsed = prize.isUsedCount >= prize.count
       this.setCurrentPrize(prize)
       return { batchIndex, prize }

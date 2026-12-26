@@ -63,8 +63,14 @@ async function importRoster(page: Page, offline = false) {
   await expect(page.locator('.table:not(.table-sm) tbody tr')).toHaveCount(roster.length)
 }
 
-async function draw(page: Page, count = 3) {
+async function draw(page: Page, count = 3, temporary = false) {
   await page.getByRole('button', { name: /返回抽奖大屏/ }).click()
+  if (temporary) {
+    await page.getByRole('button', { name: '添加抽奖' }).click()
+    const dialog = page.locator('dialog[open]')
+    await dialog.locator('input[type=text]').fill('临时奖')
+    await dialog.getByRole('button', { name: '确认' }).click()
+  }
   await page.locator('.btn-enter').press('Enter')
   await page.locator('#menu .btn-start:not(.btn-enter):not(.btn-draw)').press('Enter')
   await page.locator('.btn-draw').press('Enter')
@@ -93,9 +99,74 @@ for (const offline of [false, true]) {
     if (offline)
       await expect(page.locator('script[type=module], script[src^=http], link[crossorigin]')).toHaveCount(0)
     await page.reload()
-    await expect(page.locator('.btn-enter')).toBeVisible()
+    await expect(page.locator('.btn-enter')).toHaveText('继续')
+    await page.locator('.btn-enter').press('Enter')
+    await expect(page.locator('#menu .btn-start:not(.btn-enter)')).toHaveText('开始')
+    await expect(page.locator('.current-prize .card-title')).toHaveText('二等奖')
     await page.goto(offline ? `${offlineUrl}#/config/person/already` : '/config/person/already')
     await verifyWinners(page, winners)
+  })
+}
+
+test('offline file shows both guides without fetching markdown', async ({ page, context }) => {
+  const requested: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('.md'))
+      requested.push(request.url())
+  })
+  await context.setOffline(true)
+  await page.goto(`${offlineUrl}#/config/readme`)
+  await expect(page.locator('.admin-readme h2').first()).toHaveText('操作步骤')
+  await page.goto(`${offlineUrl}#/config/global/face`)
+  await page.locator('select').filter({ has: page.locator('option[value=en]') }).selectOption('en')
+  await page.goto(`${offlineUrl}#/config/readme`)
+  await expect(page.locator('.admin-readme h2').first()).toHaveText('Operation Steps')
+  expect(requested).toEqual([])
+})
+
+test('batch settings reopen after native cancel, close and Escape', async ({ page }) => {
+  await page.goto('/config/prize')
+  const settings = page.getByRole('button', { name: '设置', exact: true }).first()
+  const dialog = page.locator('dialog[open]')
+  for (const action of ['cancel', 'close', 'escape']) {
+    await settings.click()
+    await expect(dialog).toBeVisible()
+    if (action === 'escape')
+      await page.keyboard.press('Escape')
+    else if (action === 'cancel')
+      await dialog.evaluate(el => (el as HTMLDialogElement).requestClose())
+    else
+      await dialog.evaluate(el => (el as HTMLDialogElement).close())
+    await expect(dialog).toHaveCount(0)
+  }
+  await settings.click()
+  await dialog.getByRole('button', { name: '确认' }).click()
+  await expect(dialog).toHaveCount(0)
+})
+
+for (const temporary of [false, true]) {
+  test(`viewing a completed ${temporary ? 'temporary' : 'regular'} prize in another tab preserves stage controls`, async ({ page, context }) => {
+    await importRoster(page)
+    const original = await draw(page, temporary ? 1 : 3, temporary)
+    const saved = await page.evaluate(() => localStorage.getItem('prizeConfig'))
+    const viewer = await context.newPage()
+    await viewer.goto('/config/person/already')
+    await verifyWinners(viewer, original)
+    await viewer.goto('/home')
+    await expect(viewer.locator('.btn-enter')).toHaveText('继续')
+    expect(await viewer.evaluate(() => localStorage.getItem('prizeConfig'))).toBe(saved)
+    await page.bringToFront()
+    await expect(page.locator('.btn-cancel')).toBeEnabled()
+    const winner = page.locator('.lucky-element-card').first()
+    await winner.click()
+    await page.locator('dialog[open] .admin-btn-primary').click()
+    await expect(winner.locator('.card-name')).not.toHaveText(original[0])
+    await page.locator('.btn-cancel').click()
+    await page.locator('dialog[open] .admin-btn-primary').click()
+    await expect(page.locator('.lucky-element-card')).toHaveCount(0)
+    await viewer.goto('/config/person/already')
+    await expect(viewer.locator('.config-page')).toBeVisible()
+    await verifyWinners(viewer, [])
   })
 }
 
@@ -177,6 +248,10 @@ test('restores v1 history, draws only remaining slots and re-exports a single v2
   const first = prizes.prizeList[0]
   first.id = 7
   first.isUsedCount = 1
+  first.separateCount = {
+    enable: false,
+    countList: [1, 0, 0].map((isUsedCount, i) => ({ id: String(i), count: 1, isUsedCount })),
+  }
   prizes.currentPrize = { ...first, name: 'Stale copy' }
   delete prizes.currentPrizeId
   const previous = roster[0].姓名
@@ -202,6 +277,8 @@ test('restores v1 history, draws only remaining slots and re-exports a single v2
   await Promise.all([page.waitForEvent('load'), page.locator('dialog[open] .admin-btn-primary').click()])
   const additional = await draw(page, 2)
   expect(additional).not.toContain(previous)
+  await page.reload()
+  await expect(page.locator('.btn-enter')).toHaveText('继续')
   await page.goto('/config/person/already')
   await verifyWinners(page, [previous, ...additional])
   await page.goto('/config/global/face')
@@ -209,6 +286,10 @@ test('restores v1 history, draws only remaining slots and re-exports a single v2
   expect(saved.version).toBe(2)
   expect(saved.prizes.prizeConfig).not.toHaveProperty('currentPrize')
   expect(saved.prizes.prizeConfig.prizeList[0]).toMatchObject({ id: '7', isUsedCount: 3, name: first.name })
+  expect(saved.prizes.prizeConfig.prizeList[0].separateCount).toMatchObject({
+    enable: false,
+    countList: [{ isUsedCount: 1 }, { isUsedCount: 1 }, { isUsedCount: 1 }],
+  })
   const person = saved.people.personConfig.allPersonList[0]
   expect(person.wins).toEqual([{ prizeId: '7', prizeName: '原名称', time: 'T1' }])
   expect(person).not.toHaveProperty('isWin')

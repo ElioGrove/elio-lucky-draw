@@ -52,6 +52,29 @@ describe('event settings persistence', () => {
     expect(prizesAreCurrent()).toBe(true)
   })
 
+  it('keeps disabled legacy batches consistent through draws, reload and rollback', async () => {
+    const config = createDefaultPrizeConfig()
+    const prize = config.prizeList[0]
+    prize.name = 'Custom prize'
+    prize.separateCount = {
+      enable: false,
+      countList: [{ id: 'a', count: 1, isUsedCount: 0 }, { id: 'b', count: 2, isUsedCount: 0 }],
+    }
+    localStorage.setItem('prizeConfig', JSON.stringify({ prizeConfig: config }))
+    const { prizes } = setup()
+    const round = prizes.commitRoundWin(prize.id, 3)!
+    await nextTick()
+    const reloaded = setup().prizes
+    expect(persistenceIssue.value).toBe('')
+    const current = reloaded.getCurrentPrize
+    expect(current).toMatchObject({ name: prize.name, isUsedCount: 3, isUsed: true })
+    expect(current.separateCount.countList.map(b => b.isUsedCount)).toEqual([1, 2])
+    reloaded.rollbackRoundWin(prize.id, 2, round.batchIndex)
+    expect(current.separateCount.countList.map(b => b.isUsedCount)).toEqual([1, 0])
+    expect(current.isUsedCount).toBe(1)
+    expect(() => parseConfig('prizeConfig', reloaded.$state)).not.toThrow()
+  })
+
   it('resolves temporary prizes, empty events and retired legacy IDs', () => {
     const { prizes } = setup()
     const temp = { ...prizes.getPrizeConfig[0], id: 'temp' }

@@ -23,6 +23,20 @@ describe('draw validation and prize selection', () => {
     store.selectNextAvailablePrize(true)
     expect(store.getCurrentPrize).toBe(store.prizeConfig.prizeList[3])
   })
+  it('rejects invalid commits atomically, including overflow across enabled batches', () => {
+    const store = usePrizeConfig()
+    const prize = store.getCurrentPrize
+    prize.separateCount = { enable: true, countList: [{ id: 'a', count: 1, isUsedCount: 0 }, { id: 'b', count: 2, isUsedCount: 0 }] }
+    const original = JSON.stringify(store.$state)
+    for (const count of [0, -1, 0.5, Number.NaN, Infinity, 2, 4]) {
+      expect(store.commitRoundWin(prize.id, count)).toBeNull()
+      expect(JSON.stringify(store.$state)).toBe(original)
+    }
+    prize.separateCount.enable = false
+    prize.separateCount.countList[0].isUsedCount = 1
+    expect(store.commitRoundWin(prize.id, 1)).toBeNull()
+    expect(prize.isUsedCount).toBe(0)
+  })
   it('rejects inconsistent batch progress and never produces a zero-person valid draw', () => {
     const prize = usePrizeConfig().getCurrentPrize
     prize.count = 5

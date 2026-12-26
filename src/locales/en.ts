@@ -373,7 +373,6 @@ export default {
     fileTooLarge: 'The file must not exceed {size} MB',
     notImage: 'Not Image',
     notAudio: 'Not an audio file',
-    readmeLoadFailed: 'Unable to load the instructions. Please try again later.',
     personIsAllDone: 'All Person Is Done',
     personNotEnough: 'Person Is Not Enough',
     startDraw: 'Now Draw {prizeName} {leftover} people',
@@ -400,7 +399,6 @@ export default {
     removePerson: 'Remove the Person',
     defaultTitle: '火星工程集团 - 幸运大抽奖',
     xlsxName: 'personListTemplate-en.xlsx',
-    readmeName: 'readme-en.md',
   },
   footer: {
     'self-reflection': 'Turn inward and examine yourself when you encounter difficulties in life.',

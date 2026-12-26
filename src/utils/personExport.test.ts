@@ -53,6 +53,34 @@ describe('participant workbook export', () => {
     expect(JSON.stringify(person)).toBe(before)
   })
 
+  it('writes formula-like custom headers as distinct text cells without merging quoted names', () => {
+    const custom = { '=1+1': 'first', '\'=1+1': 'second', '+2': 'third', '-3': 'fourth', '@name': 'last' }
+    const person = {
+      id: 3,
+      uid: '003',
+      name: 'Test',
+      department: '',
+      identity: '',
+      avatar: '',
+      x: 1,
+      y: 1,
+      createTime: '',
+      updateTime: '',
+      wins: [],
+      ...custom,
+    }
+    const sheet = XLSX.utils.json_to_sheet(buildPersonExportRows([person], key => key))
+    const book = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(book, sheet, 'Roster')
+    const saved = XLSX.read(XLSX.write(book, { type: 'array', bookType: 'xlsx' }), { type: 'array' }).Sheets.Roster
+    expect(XLSX.utils.sheet_to_json(saved)[0]).toMatchObject(custom)
+    for (const key of Object.keys(custom)) {
+      const header = Object.values(saved).find(cell => cell.v === key)
+      expect(header?.t).toBe('s')
+      expect(header?.f).toBeUndefined()
+    }
+  })
+
   it('neutralizes spreadsheet formula prefixes on exported cells', () => {
     const person: IPersonConfig = {
       id: 2,

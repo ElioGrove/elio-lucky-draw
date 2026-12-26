@@ -3,6 +3,7 @@ import { safeConfigStorage } from './persistence'
 import {
   broadcastReload,
   isApplyingRemoteSync,
+  remoteDrawActive,
   runAsRemoteSync,
   startTabSync,
   tryAcquireDrawLock,
@@ -12,6 +13,7 @@ import {
 describe('tabSync', () => {
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
     localStorage.clear()
   })
 
@@ -66,6 +68,55 @@ describe('tabSync', () => {
     })).rejects.toThrow('boom')
     expect(isApplyingRemoteSync('prizeConfig')).toBe(false)
     expect(isApplyingRemoteSync()).toBe(false)
+  })
+
+  it('rechecks a missing unlock on focus and visibility without clearing a newer draw', async () => {
+    const query = vi.fn<() => Promise<LockManagerSnapshot>>()
+    vi.stubGlobal('navigator', { locks: { query } })
+    const listeners: { onmessage?: (event: MessageEvent) => void }[] = []
+    const announce = () => listeners[0].onmessage!(new MessageEvent('message', { data: { type: 'draw_state', active: true, sender: 'stage' } }))
+    vi.stubGlobal('BroadcastChannel', class {
+      onmessage?: (event: MessageEvent) => void
+      constructor() {
+        listeners.push(this)
+      }
+
+      postMessage() {}
+      close() {}
+    })
+    const stop = startTabSync(() => {})
+    try {
+      announce()
+      query.mockResolvedValueOnce({ held: [{ name: 'luck-active-draw' }] })
+      window.dispatchEvent(new Event('focus'))
+      await Promise.resolve()
+      expect(remoteDrawActive.value).toBe(true)
+      query.mockResolvedValue({ held: [] })
+      document.dispatchEvent(new Event('visibilitychange'))
+      announce()
+      await Promise.resolve()
+      expect(remoteDrawActive.value).toBe(true)
+      window.dispatchEvent(new Event('focus'))
+      await Promise.resolve()
+      expect(remoteDrawActive.value).toBe(false)
+      const release = tryAcquireDrawLockSync()
+      expect(release).toBeTypeOf('function')
+      release?.()
+    }
+    finally {
+      stop()
+    }
+  })
+
+  it('clears a stale banner after acquiring the exclusive browser lock', async () => {
+    vi.stubGlobal('navigator', { locks: {
+      request: (_name: string, _options: LockOptions, acquired: LockGrantedCallback<void>) => Promise.resolve(acquired({ name: 'luck-active-draw', mode: 'exclusive' })),
+    } })
+    remoteDrawActive.value = true
+    const release = await tryAcquireDrawLock()
+    expect(release).toBeTypeOf('function')
+    expect(remoteDrawActive.value).toBe(false)
+    release?.()
   })
 
   it('prevents concurrent draws via draw lock until the active draw releases', async () => {

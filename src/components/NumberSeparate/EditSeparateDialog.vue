@@ -1,6 +1,6 @@
 <script setup lang='ts'>
 import type { Separate } from '@/types/storeType'
-import { computed, onMounted, onUnmounted, ref, toRefs, watch } from 'vue'
+import { computed, ref, toRefs, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
@@ -68,19 +68,15 @@ watch(totalNumber, (val) => {
   }
 })
 
-function handleEscape(e: KeyboardEvent) {
-  if (e.key === 'Escape' && separatedNumberRef.value?.open) {
-    e.preventDefault()
-    cancelDialog()
-  }
+function handleClose() {
+  // Native close can bypass cancel. Ignore queued events after submit or reopen.
+  if (!separatedNumberRef.value?.open && totalNumber.value > 0)
+    emits('cancel')
 }
-
-onMounted(() => document.addEventListener('keydown', handleEscape))
-onUnmounted(() => document.removeEventListener('keydown', handleEscape))
 </script>
 
 <template>
-  <dialog ref="separatedNumberRef" class="z-50 overflow-hidden border-none modal">
+  <dialog ref="separatedNumberRef" class="z-50 overflow-hidden border-none modal" @cancel.prevent="cancelDialog" @close="handleClose">
     <div class="max-w-xl overflow-hidden modal-box">
       <h3 class="m-0 text-lg font-bold text-base-content">
         {{ t('table.onceNumber') }}

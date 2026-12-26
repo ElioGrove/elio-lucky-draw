@@ -1,19 +1,18 @@
 <script setup lang='ts'>
 import markdownit from 'markdown-it'
-import { onMounted, ref } from 'vue'
+import { computed } from 'vue'
 import { buildVueDompurifyHTMLDirective } from 'vue-dompurify-html'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { publicAssetUrl } from '@/utils/mediaStore'
+import guideEn from '../../../../public/readme-en.md?raw'
+import guideZh from '../../../../public/readme-zhCn.md?raw'
 import '@/style/markdown.css'
 
 const vDompurifyHtml = buildVueDompurifyHTMLDirective()
 const md = markdownit()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const router = useRouter()
-const readmeHtml = ref('')
-const isLoading = ref(true)
-const readmeError = ref('')
+const readmeHtml = computed(() => md.render(locale.value === 'en' ? guideEn : guideZh))
 
 const quickSteps = [
   { titleKey: 'admin.readmeUi.step1Title', descKey: 'admin.readmeUi.step1Desc', path: '/config/person/all' },
@@ -21,27 +20,6 @@ const quickSteps = [
   { titleKey: 'admin.readmeUi.step3Title', descKey: 'admin.readmeUi.step3Desc', path: '/config/global/face' },
   { titleKey: 'admin.readmeUi.step4Title', descKey: 'admin.readmeUi.step4Desc', path: '/home' },
 ]
-
-async function readMd() {
-  try {
-    const response = await fetch(publicAssetUrl(t('data.readmeName')))
-    if (!response.ok) {
-      throw new Error(`Unable to load README: ${response.status}`)
-    }
-    readmeHtml.value = md.render(await response.text())
-  }
-  catch (error) {
-    console.error('Failed to load README', error)
-    readmeError.value = t('error.readmeLoadFailed')
-  }
-  finally {
-    isLoading.value = false
-  }
-}
-
-onMounted(() => {
-  readMd()
-})
 </script>
 
 <template>
@@ -70,16 +48,7 @@ onMounted(() => {
           {{ t('admin.readmeUi.detailTitle') }}
         </h2>
       </header>
-      <div v-if="isLoading" class="config-section-body space-y-4" aria-busy="true">
-        <div class="skeleton h-8 w-2/5" />
-        <div class="skeleton h-4 w-full" />
-        <div class="skeleton h-4 w-5/6" />
-        <div class="skeleton h-40 w-full" />
-      </div>
-      <div v-else-if="readmeError" role="alert" class="config-empty text-error">
-        {{ readmeError }}
-      </div>
-      <div v-else class="config-section-body">
+      <div class="config-section-body">
         <div v-dompurify-html="readmeHtml" class="admin-readme markdown-body mx-auto max-w-4xl" />
       </div>
     </section>

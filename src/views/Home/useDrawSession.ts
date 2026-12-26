@@ -59,12 +59,14 @@ export function useDrawSession(onInvalidated: () => void) {
     pending = null
     const prizeId = prize.id
     if (prize !== prizes.getCurrentPrize || prize !== prizes.findPrizeById(prizeId)
-      || winners.length > getDrawCount(prize, winners.length)
       || winners.some(p => people.peopleById.get(p.id) !== p || (prize.isAll ? p.wins.some(win => win.prizeId === prizeId) : p.wins.length > 0))) {
       return null
     }
 
-    const { batchIndex } = prizes.commitRoundWin(prize.id, winners.length)
+    const committed = prizes.commitRoundWin(prize.id, winners.length)
+    if (!committed)
+      return null
+    const { batchIndex } = committed
     people.addAlreadyPersonList(winners, prize)
     committedRound.value = { prizeId, prizeName: prize.name, winners, batchIndex, usedCount: prize.isUsedCount }
     return winners

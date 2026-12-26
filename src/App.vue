@@ -11,7 +11,6 @@ import { createBestEffortBackup, downloadBlob } from '@/utils/backup'
 import { parseConfig } from '@/utils/configSchema'
 import { markPrizesSynced, persistenceIssue, prizeStoragePressure } from '@/utils/persistence'
 import { remoteDrawActive, runAsRemoteSync, startTabSync } from '@/utils/tabSync'
-import { isDrawablePrize } from '@/utils/validation'
 
 const BROWSER_TIP_STORAGE_KEY = 'luck-browser-tip-dismissed'
 
@@ -29,12 +28,6 @@ const isSupportedBrowser = ref(true)
 const exportingBackup = ref(false)
 const pendingSyncKeys = new Set<ConfigKey>()
 let stopTabSync: (() => void) | undefined
-
-// 设置当前奖列表
-function setCurrentPrize() {
-  if (!isDrawablePrize(prizeConfig.getCurrentPrize))
-    prizeConfig.selectNextAvailablePrize(true)
-}
 
 function detectMobile(): boolean {
   const ua = navigator.userAgent
@@ -133,7 +126,6 @@ async function exportEmergencyBackup() {
 
 onMounted(() => {
   themeChange(localTheme.value.name)
-  setCurrentPrize()
   stopTabSync = startTabSync({
     onRemoteChange: applyRemoteStore,
     onReload: () => window.location.reload(),
