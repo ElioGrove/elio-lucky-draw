@@ -18,6 +18,7 @@ export const useSystem = defineStore('system', {
       isMobile: false,
       drawStatus: DrawStatus.Idle,
       pendingRosterReads: 0,
+      rosterSyncDeferred: false,
     }
   },
   getters: {

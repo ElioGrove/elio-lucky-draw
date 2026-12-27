@@ -21,7 +21,7 @@ Luck 是一款开源、免费、无需注册的在线抽奖系统，适用于公
 
 - Excel name list import (validated in a background Web Worker) and result export (.xlsx / .xls), plus single-person entry
 - Multiple configurable prize tiers with per-prize winner counts, batch drawing, full-participation mode, and temporary prizes
-- Unbiased random draw (`crypto.getRandomValues`) with a 3D rotating sphere animation and Space/Esc shortcuts
+- Unbiased random draw (`crypto.getRandomValues`) with a 3D rotating sphere animation and Space keyboard shortcut
 - Customizable themes, colors, background patterns, custom images, and 11 bundled offline background music tracks (plus local audio uploads and volume/mute controls)
 - Local-first and privacy-friendly: all data stored in the browser (`localStorage` / `IndexedDB`) with full JSON event backup & restore (up to 200 MB), no sign-up, no server
 - Bilingual UI: Simplified Chinese (default) and English

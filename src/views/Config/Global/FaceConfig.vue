@@ -300,7 +300,7 @@ onUnmounted(() => clearTimeout(layoutToastTimer))
             >
               <span class="text-xs opacity-80">E001</span>
               <strong class="my-2 font-bold" :style="{ fontSize: `${previewCardTextSize}px` }">{{ t('admin.faceUi.previewNormal') }}</strong>
-              <span class="text-xs opacity-80">研发部 · 工程师</span>
+              <span class="text-xs opacity-80">{{ t('admin.faceUi.previewNormalMeta') }}</span>
             </div>
             <div
               class="flex flex-col items-center justify-between rounded-lg px-3 py-4 text-center"
@@ -313,7 +313,7 @@ onUnmounted(() => clearTimeout(layoutToastTimer))
             >
               <span class="text-xs opacity-80">E002</span>
               <strong class="my-2 font-bold" :style="{ fontSize: `${previewCardTextSize}px` }">{{ t('admin.faceUi.previewPattern') }}</strong>
-              <span class="text-xs opacity-80">产品部 · 经理</span>
+              <span class="text-xs opacity-80">{{ t('admin.faceUi.previewPatternMeta') }}</span>
             </div>
             <div
               class="flex flex-col items-center justify-between rounded-lg px-3 py-4 text-center"
@@ -326,7 +326,7 @@ onUnmounted(() => clearTimeout(layoutToastTimer))
             >
               <span class="text-xs opacity-80">E003</span>
               <strong class="my-2 font-bold" :style="{ fontSize: `${previewCardTextSize}px` }">{{ t('admin.faceUi.previewWinner') }}</strong>
-              <span class="text-xs opacity-80">市场部 · 总监</span>
+              <span class="text-xs opacity-80">{{ t('admin.faceUi.previewWinnerMeta') }}</span>
             </div>
           </div>
         </div>

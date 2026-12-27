@@ -60,14 +60,18 @@ function dismissTip() {
 async function applyRemoteStore(key: ConfigKey) {
   if (drawStatus.value === DrawStatus.Rolling && key !== 'globalConfig') {
     pendingSyncKeys.add(key)
+    if (key === 'personConfig')
+      system.rosterSyncDeferred = true
     return
   }
   if (key === 'personConfig') {
     system.pendingRosterReads++
     try {
       const applied = await personConfig.hydrateFromStorage(() => drawStatus.value === DrawStatus.Rolling)
-      if (!applied && drawStatus.value === DrawStatus.Rolling)
+      if (!applied && drawStatus.value === DrawStatus.Rolling) {
         pendingSyncKeys.add(key)
+        system.rosterSyncDeferred = true
+      }
     }
     finally {
       system.pendingRosterReads--
@@ -101,6 +105,8 @@ watch(drawStatus, (status) => {
   if (status !== DrawStatus.Rolling && pendingSyncKeys.size > 0) {
     const keys = [...pendingSyncKeys]
     pendingSyncKeys.clear()
+    if (keys.includes('personConfig'))
+      system.rosterSyncDeferred = false
     for (const key of keys) {
       void applyRemoteStore(key)
     }
@@ -140,6 +146,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stopTabSync?.()
+  pendingSyncKeys.clear()
+  system.rosterSyncDeferred = false
 })
 </script>
 

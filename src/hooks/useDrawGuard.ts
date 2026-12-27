@@ -36,7 +36,7 @@ export function useDrawGuard() {
       })
       return true
     }
-    if (system.pendingRosterReads || !prizesAreCurrent()) {
+    if (system.pendingRosterReads || system.rosterSyncDeferred || !prizesAreCurrent()) {
       warn('drawDataChanged')
       return true
     }

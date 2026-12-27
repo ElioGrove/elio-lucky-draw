@@ -11,6 +11,7 @@ import EditSeparateDialog from '@/components/NumberSeparate/EditSeparateDialog.v
 import { usePrizeBatchEditor } from '@/hooks/usePrizeBatchEditor'
 
 import useStore from '@/store'
+import { formatMediaName } from '@/utils/mediaStore'
 import { isIntegerInRange, numericLimits } from '@/utils/validation'
 
 const { t } = useI18n()
@@ -170,7 +171,7 @@ onMounted(() => {
               </option>
               <option disabled selected>{{ t('table.selectPicture') }}</option>
               <option v-for="picItem in localImageList" :key="picItem.id" class="w-auto" :value="picItem">{{
-                picItem.name }}
+                formatMediaName(picItem.name) }}
               </option>
             </select>
           </label>

@@ -326,6 +326,33 @@ describe('draw result responsiveness and safety', () => {
     finally { wrapper.unmount() }
   })
 
+  it('aborts committing a rolling draw when a remote roster update was deferred', async () => {
+    const stores = useStore()
+    stores.personConfig.setDefaultPersonList()
+    stores.prizeConfig.selectNextAvailablePrize()
+    const wrapper = mount(Home, { attachTo: document.body, global: { plugins: [i18n], stubs: { StarsBackground: true, PrizeList: true } } })
+    try {
+      await vi.advanceTimersByTimeAsync(2200)
+      await wrapper.find('.btn-enter').trigger('click')
+      await vi.advanceTimersByTimeAsync(2200)
+      await wrapper.find('.btn-start').trigger('click')
+      expect(wrapper.find('.btn-draw').exists()).toBe(true)
+
+      stores.system.rosterSyncDeferred = true
+      await wrapper.find('.btn-draw').trigger('click')
+      await vi.advanceTimersByTimeAsync(800)
+
+      expect(stores.personConfig.getAlreadyPersonList).toHaveLength(0)
+      expect(stores.prizeConfig.getPrizeConfig[0].isUsedCount).toBe(0)
+      expect(toastOpen).toHaveBeenCalledWith(expect.objectContaining({ type: 'warning' }))
+      expect(wrapper.find('.btn-start').exists()).toBe(true)
+    }
+    finally {
+      stores.system.rosterSyncDeferred = false
+      wrapper.unmount()
+    }
+  })
+
   it('allows clicking a winner card on stage to void and redraw a replacement with audit log', async () => {
     const { wrapper, stores } = await showResult()
     try {
